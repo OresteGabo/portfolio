@@ -38,6 +38,24 @@ class IosInvestmentEngineTest {
         } finally { engine.destroy(); Dispatchers.resetMain() }
     }
 
+    /** Local read-only verification; the supplied file never enters source control or the network. */
+    @Test fun suppliedApplicationUsesTheFullNativeReaderWhenConfigured() = runTest {
+        val path = NSProcessInfo.processInfo.environment["STRUCT_TEST_APPLICATION_PDF"] as? String ?: return@runTest
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val engine = IosInvestmentEngine()
+        try {
+            val bytes = assertNotNull(NSData.dataWithContentsOfFile(path)).toBytes()
+            val picker = object : PdfPicker {
+                override suspend fun pickPdf(onSelected: () -> Unit): ByteArray { onSelected(); return bytes }
+            }
+            val review = assertNotNull(readPurchasePdf(picker, engine))
+            assertEquals("bond-application", review.text("kind"))
+            assertEquals("2026-12-16", review.getJSONObject("fields").text("issuanceDate"))
+            assertFalse(review.getJSONObject("fields").has("faceValue"))
+            println("Supplied application full native import verified (no content logged)")
+        } finally { engine.destroy(); Dispatchers.resetMain() }
+    }
+
     @Test fun guestNativeParsingReviewProtectedRetentionAndDuplicateDetectionStayLocal() = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         val engine = IosInvestmentEngine()

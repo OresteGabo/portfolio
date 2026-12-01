@@ -33,9 +33,27 @@ internal class IosPdfTextExtractor {
             withContext(Dispatchers.Main) { onProgress("Reading page ${index + 1u} of ${document.pageCount}…") }
             val page = document.pageAtIndex(index) ?: error(PDF_READ_ERROR)
             require(page.annotations.all { annotation ->
-                annotation is PDFAnnotation && annotation.type == "Widget" && annotation.widgetFieldType == PDFAnnotationWidgetSubtypeSignature && annotation.action == null && annotation.valueForAnnotationKey("AA") == null
+                annotation is PDFAnnotation && annotation.valueForAnnotationKey("AA") == null &&
+                    (annotation.type == "Widget" && annotation.widgetFieldType == PDFAnnotationWidgetSubtypeSignature && annotation.action == null ||
+                        annotation.type == "Link" && annotation.action?.type == "GoTo" &&
+                        (annotation.action as? PDFActionGoTo)?.destination?.page?.document == document)
             }) { PDF_READ_ERROR }
-            page.pageRef?.let { pageRef -> require(!hasKey(CGPDFPageGetDictionary(pageRef), "AA")) { PDF_READ_ERROR } }
+            page.pageRef?.let { pageRef ->
+                val pageDictionary = CGPDFPageGetDictionary(pageRef)
+                require(!hasKey(pageDictionary, "AA")) { PDF_READ_ERROR }
+                // PDFKit exposes the first action only; reject hidden follow-up actions in the raw PDF.
+                memScoped {
+                    val annotations = alloc<CGPDFArrayRefVar>()
+                    if (CGPDFDictionaryGetArray(pageDictionary, "Annots", annotations.ptr)) {
+                        val items = requireNotNull(annotations.value)
+                        for (index in 0uL until CGPDFArrayGetCount(items)) {
+                            val annotation = alloc<CGPDFDictionaryRefVar>()
+                            require(CGPDFArrayGetDictionary(items, index, annotation.ptr)) { PDF_READ_ERROR }
+                            require(!hasKey(dictionary(annotation.value, "A"), "Next")) { PDF_READ_ERROR }
+                        }
+                    }
+                }
+            }
             var text = page.string.orEmpty()
             // iOS 18 PDFKit can return an entire statement's date/type columns
             // before its opening balance. Rebuild this recognized table layout

@@ -203,7 +203,7 @@
       "method": "bulkReadWaitsForServerRecoversFromFailureAndKeepsDatedCards"
     },
     {
-      "flow": "shared BNR application PDF routes to application review, exact calendar matching, explicit blank-form sharing consent and document-only publication without purchase creation",
+      "flow": "shared BNR application PDF with an internal link passes the real native reader and routes to application review, exact calendar matching, explicit blank-form sharing consent and document-only publication without purchase creation",
       "class": "ApplicationFormShareImportUiTest",
       "method": "sharedBlankFormNeedsExplicitConsentAndNeverCreatesAPurchase"
     }

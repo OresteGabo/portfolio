@@ -7,6 +7,7 @@ import dev.orestegabo.portfolio.design.StructColors
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
+import com.tom_roush.pdfbox.cos.COSArray
 import com.tom_roush.pdfbox.cos.COSDictionary
 import com.tom_roush.pdfbox.cos.COSName
 import com.tom_roush.pdfbox.io.MemoryUsageSetting
@@ -127,8 +128,18 @@ internal class AndroidPdfTextExtractor(private val context: Context) {
         document.pages.forEach { page ->
             require(!page.cosObject.containsKey(key("AA"))) { PDF_READ_ERROR }
             page.annotations.forEach { annotation ->
-                require(annotation.subtype == "Widget" && annotation.cosObject in signatures && passive(annotation.cosObject)) { PDF_READ_ERROR }
-                observed.add(annotation.cosObject)
+                val data = annotation.cosObject
+                if (annotation.subtype == "Link") {
+                    val action = data.getDictionaryObject(key("A")) as? COSDictionary
+                    val destination = (action?.getDictionaryObject(key("D")) ?: data.getDictionaryObject(key("Dest"))) as? COSArray
+                    // Only navigation to a page in this PDF; no URI, script, launch or chained action.
+                    require(!data.containsKey(key("AA")) &&
+                        (action == null || action.getNameAsString(key("S")) == "GoTo" && !action.containsKey(key("Next"))) &&
+                        destination != null && destination.size() > 0 && document.pages.any { it.cosObject == destination.getObject(0) }) { PDF_READ_ERROR }
+                } else {
+                    require(annotation.subtype == "Widget" && data in signatures && passive(data)) { PDF_READ_ERROR }
+                    observed.add(data)
+                }
             }
         }
         require(observed == signatures) { PDF_READ_ERROR }

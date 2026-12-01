@@ -12,7 +12,6 @@ import org.junit.Test
 class ApplicationFormShareImportUiTest {
     @Test fun sharedBlankFormNeedsExplicitConsentAndNeverCreatesAPurchase() {
         val ui=UsabilityTestDriver()
-        val sourcePdf=readerFixturePdf()
         fun printed(date: LocalDate)="${date.day.toString().padStart(2,'0')}/${(date.month.ordinal+1).toString().padStart(2,'0')}/${date.year}"
         val auction=Today+DatePeriod(days=2);val settlement=auction+DatePeriod(days=2);val maturity=settlement+DatePeriod(years=7)
         val issue=JsonRecord().put("id","synthetic-application").put("kind","reopen").put("title","Synthetic reopened bond").put("tenorYears",7)
@@ -25,7 +24,8 @@ Reopen date: ${printed(auction)}
 Settlement Date (T+2): ${printed(settlement)}
 Redemption date: ${printed(maturity)}
 """
-        val engine=KotlinInvestmentEngine { _,_ -> text to false }
+        val sourcePdf = applicationFormFixturePdf(text)
+        val engine = LocalInvestmentEngine(androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext)
         val actions=object : NativeActions {
             override suspend fun pickPdf(onSelected: () -> Unit): ByteArray?=error("Shared PDF should not reopen picker")
             override suspend fun savePdf(fileName: String,bytes: ByteArray)=false
