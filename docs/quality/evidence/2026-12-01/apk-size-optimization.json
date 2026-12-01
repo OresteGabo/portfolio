@@ -1,0 +1,285 @@
+{
+  "date": "2026-12-01",
+  "baseline_mobile_commit": "da56a17028d59876ee2eead504c353e7cdd63c13",
+  "units": {
+    "MB": 1000000,
+    "MiB": 1048576
+  },
+  "scope": "Android release packaging, regression tooling, CI size guard and documentation. No production application source/dependency/signing/iOS/backend changes.",
+  "artifacts": {
+    "androidApp-arm64-v8a-release-unsigned.apk": {
+      "bytes": 22047086,
+      "compressed_groups": {
+        "Offline OCR native engine": 11064544,
+        "DEX code": 3628191,
+        "Photography": 1937453,
+        "PDFBox fonts and encodings": 1618605,
+        "Shared UI and data assets": 1569801,
+        "Offline OCR models": 1272325,
+        "Android resources and metadata": 817866,
+        "Other native libraries": 17208
+      },
+      "native_compressed_bytes_by_abi": {
+        "arm64-v8a": 11081752
+      },
+      "sha256": "45c5623cb5ca58f7767bbe7ecd8eadf4c5cba67078f759c3fd885443135807f1"
+    },
+    "androidApp-armeabi-v7a-release-unsigned.apk": {
+      "bytes": 17764488,
+      "compressed_groups": {
+        "Offline OCR native engine": 6781940,
+        "DEX code": 3628191,
+        "Photography": 1937453,
+        "PDFBox fonts and encodings": 1618605,
+        "Shared UI and data assets": 1569801,
+        "Offline OCR models": 1272325,
+        "Android resources and metadata": 817866,
+        "Other native libraries": 11668
+      },
+      "native_compressed_bytes_by_abi": {
+        "armeabi-v7a": 6793608
+      },
+      "sha256": "f5467822f1d45d9452d61a442f891f79901aa6e9c68015689225789db5057861"
+    },
+    "androidApp-x86-release-unsigned.apk": {
+      "bytes": 22543572,
+      "compressed_groups": {
+        "Offline OCR native engine": 11561048,
+        "DEX code": 3628191,
+        "Photography": 1937453,
+        "PDFBox fonts and encodings": 1618605,
+        "Shared UI and data assets": 1569801,
+        "Offline OCR models": 1272325,
+        "Android resources and metadata": 817866,
+        "Other native libraries": 14432
+      },
+      "native_compressed_bytes_by_abi": {
+        "x86": 11575480
+      },
+      "sha256": "bc8b7d4615c27dc206a0bc6b990f4c752f05991020c275e5d0422c5abd2a86b9"
+    },
+    "androidApp-x86_64-release-unsigned.apk": {
+      "bytes": 22608661,
+      "compressed_groups": {
+        "Offline OCR native engine": 11626128,
+        "DEX code": 3628191,
+        "Photography": 1937453,
+        "PDFBox fonts and encodings": 1618605,
+        "Shared UI and data assets": 1569801,
+        "Offline OCR models": 1272325,
+        "Android resources and metadata": 817866,
+        "Other native libraries": 16984
+      },
+      "native_compressed_bytes_by_abi": {
+        "x86_64": 11643112
+      },
+      "sha256": "1588d365821000dfbf9dc97c667ec54a454c1e90a5c5c224d2467a2ef04f5db8"
+    },
+    "androidApp-release-unsigned.apk": {
+      "bytes": 52133424,
+      "sha256": "71d40178835518b8463c74513005c2ff67315ee65ea197892c576ea950e35fda",
+      "captured_external_copy": true
+    },
+    "androidApp-debug.apk": {
+      "bytes": 76546621,
+      "sha256": "2f8c83acb81ac1558b98767c62299dfaf182a4d10fa7959779c02c32a4e755b3",
+      "debug_payload_category_totals_equal_baseline": true,
+      "archive_overhead_difference_bytes": 2073
+    },
+    "androidApp-release.aab": {
+      "bytes": 33689903,
+      "sha256": "69bc6460a06509a5b3df94db209df54e9977394b278a630d87cae51a6e11fd99",
+      "native_abis": [
+        "arm64-v8a",
+        "armeabi-v7a",
+        "x86",
+        "x86_64"
+      ],
+      "removed_tables_still_present": [],
+      "raw_bundle_size_is_not_download_size": true
+    }
+  },
+  "universal_release_payload_comparison": {
+    "baseline_sha256": "887a3d55155a4095d66512b1e85cde5c3328502aec5d05fbc986f877f9f92c1a",
+    "optimized_sha256": "71d40178835518b8463c74513005c2ff67315ee65ea197892c576ea950e35fda",
+    "removed": [
+      "org/bouncycastle/pqc/crypto/picnic/lowmc.properties",
+      "org/bouncycastle/pqc/crypto/sike/p434.properties",
+      "org/bouncycastle/pqc/crypto/sike/p503.properties",
+      "org/bouncycastle/pqc/crypto/sike/p610.properties",
+      "org/bouncycastle/pqc/crypto/sike/p751.properties"
+    ],
+    "added": [],
+    "changed": [],
+    "retained_entries_byte_identical": 640
+  },
+  "verification": {
+    "normal_build_command": "./gradlew :core:jvmTest :core:testAndroidHostTest :app:shared:testAndroidHostTest :app:androidApp:lintRelease :app:androidApp:bundleRelease :app:androidApp:assembleDebug :app:androidApp:assembleDebugAndroidTest --console=plain",
+    "normal_build_passed": true,
+    "normal_build_seconds": 96,
+    "test_xml_totals": {
+      "core:jvmTest": {
+        "tests": 162,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "core:testAndroidHostTest": {
+        "tests": 160,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "app:shared:testAndroidHostTest": {
+        "tests": 633,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      }
+    },
+    "gradle_tasks_include_up_to_date_and_cached_results": true,
+    "lint": {
+      "errors": 0,
+      "warnings": 21,
+      "warning_ids": {
+        "AndroidGradlePluginVersion": 3,
+        "NewerVersionAvailable": 15,
+        "TrustAllX509TrustManager": 3
+      },
+      "not_suppressed_by_this_change": true
+    },
+    "split_command": "./gradlew -PsplitApks=true :app:androidApp:assembleRelease --console=plain",
+    "split_passed": true,
+    "universal_command": "./gradlew :app:androidApp:assembleRelease --console=plain",
+    "universal_passed": true,
+    "package_command": "python3 scripts/apk-size-report.py --split-metadata app/androidApp/build/outputs/apk/release/output-metadata.json --verify-release --max-mib 30 --json app/androidApp/build/outputs/apk/release/size-report.json",
+    "four_package_guards_passed": true,
+    "python_tests": {
+      "command": "python3 -m unittest discover -s scripts/tests -p 'test_*.py'",
+      "passed": 53,
+      "new": 9
+    },
+    "static_checks_passed": [
+      "python3 scripts/check-kmp-packages.py",
+      "python3 scripts/check-kmp-ui.py",
+      "python3 scripts/sync-design-colors.py --check",
+      "git diff --check"
+    ],
+    "native_device_regression": {
+      "device": "disposable emulator-5560, ARM64 API 36.1",
+      "network": "Wi-Fi/data disabled; no Android default network",
+      "classes": [
+        "NativePdfPolicyTest",
+        "GuestPdfNativeTest",
+        "LocalEngineResilienceTest",
+        "LocalEngineTest"
+      ],
+      "tests": 7,
+      "failed": 0,
+      "seconds": 17.487,
+      "variant": "debug",
+      "unchanged_tests": true,
+      "command": "adb -s emulator-5560 shell am instrument -w -r -e class dev.orestegabo.portfolio.investments.NativePdfPolicyTest,dev.orestegabo.portfolio.investments.GuestPdfNativeTest,dev.orestegabo.portfolio.investments.LocalEngineResilienceTest,dev.orestegabo.portfolio.investments.LocalEngineTest dev.orestegabo.portfolio.test/androidx.test.runner.AndroidJUnitRunner",
+      "runner": "Direct AndroidJUnitRunner invocation; not Orchestrator."
+    },
+    "optimized_minified_release_smoke": {
+      "status": "passed_core_smoke_with_documented_limitations",
+      "device": "disposable emulator-5560, ARM64 API 36.1",
+      "network": "Wi-Fi/data disabled; no Android default network",
+      "signed_copy_outside_repo_only": true,
+      "standard_debug_certificate_for_qa_only": true,
+      "qa_signature_v2_v3_verified": true,
+      "text_signed_pdf_review_and_save": true,
+      "image_only_pdf_offline_ocr_review_and_save": true,
+      "original_preview_page_semantics": true,
+      "pixel_preview_visual_verification": false,
+      "pixel_preview_limitation": "Production capture protection blocks preview screenshots; not disabled for QA.",
+      "encrypted_malformed_and_active_action_rejections": true,
+      "recovery_without_restart": true,
+      "link_second_original_to_existing_purchase_without_double_count": true,
+      "synthetic_values": {
+        "shares": 500,
+        "unit_price_rwf": 670,
+        "fees_rwf": 5728.5,
+        "total_rwf": 340728.5
+      },
+      "original_documents_after_link": 2,
+      "environment_interruption": "One initial emulator System UI ANR resolved by Wait. No Inzira crash observed.",
+      "real_accounts_or_financial_documents_used": false,
+      "installed_primary_cpu_abi": "arm64-v8a",
+      "installed_debuggable_flag": false,
+      "final_active_default_network": "none",
+      "final_crash_buffer_bytes": 0,
+      "passive_signature_structure_only_not_cryptographic_authenticity": true,
+      "other_abis_runtime_tested": false
+    },
+    "known_failed_attempt": {
+      "operation": "bundleRelease with splitApks=true and shrunk per-ABI resources",
+      "result": "packageReleaseBundle failed; AGP issue 402800800",
+      "fix": "Build AAB without split flag, then per-ABI APKs in separate invocation; shrinking remains enabled."
+    },
+    "not_run": [
+      "iOS build/runtime tests",
+      "physical Honor checks",
+      "full UI/screenshot/performance matrix"
+    ],
+    "independent_final_diff_review": "No blockers: default builds, ABI support, signing, required payload and CI artifact/storage behavior preserved.",
+    "backend_worktree_clean": true,
+    "per_abi_payloads_match_optimized_universal_except_other_abi_libraries": true
+  },
+  "distribution": {
+    "split_abis": [
+      "arm64-v8a",
+      "armeabi-v7a",
+      "x86",
+      "x86_64"
+    ],
+    "normal_build_remains_universal": true,
+    "no_ndk_abi_filter_restriction": true,
+    "unsigned_release_outputs": true,
+    "signing_credentials_changed": false
+  },
+  "ci": {
+    "new_paid_runner_types": false,
+    "extra_apk_artifacts_uploaded": false,
+    "only_added_upload": "size-report.json",
+    "existing_retention_preserved": true,
+    "extra_execution_time_for_apk_checks": true
+  },
+  "local_testing_distribution": {
+    "reason": "Provide actual installable smaller files after user checked unchanged normal debug APK.",
+    "outputs": [
+      {
+        "apk": "app/androidApp/build/outputs/apk/debug/Inzira-share.apk",
+        "bytes": 52191391,
+        "sha256": "62382020ad5e269f49402957f48514c090bd644c1988aa8d69ca2836ce2085d8",
+        "signature_valid": true,
+        "same_certificate_as_debug": true,
+        "application_identity": {
+          "name": "dev.orestegabo.portfolio",
+          "versionCode": "1",
+          "versionName": "1.0"
+        },
+        "native_abis": [
+          "arm64-v8a",
+          "armeabi-v7a",
+          "x86",
+          "x86_64"
+        ],
+        "all_original_payload_entries_identical": true,
+        "only_signature_entries_added": [
+          "META-INF/ANDROIDD.RSA",
+          "META-INF/ANDROIDD.SF",
+          "META-INF/MANIFEST.MF"
+        ],
+        "alignment_check_passed": true
+      }
+    ],
+    "shipping_signing_configuration_changed": false,
+    "normal_debug_apk_replaced": false,
+    "build_artifacts_ignored_by_git": true,
+    "new_physical_phone_install_test": false,
+    "cleanup": "Only the named sharing APK is retained as a manually prepared testing copy. Other manual APK copies, temporary QA fixtures, captures and logs removed after recording their results.",
+    "automatically_generated_by_assemble_debug": false
+  }
+}

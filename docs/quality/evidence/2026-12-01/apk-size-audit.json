@@ -1,0 +1,174 @@
+{
+  "date": "2026-12-01",
+  "mobile_commit": "da56a17028d59876ee2eead504c353e7cdd63c13",
+  "units": {
+    "MB": 1000000,
+    "MiB": 1048576
+  },
+  "artifacts": {
+    "debug_universal": {
+      "bytes": 76544548,
+      "sha256": "820cc506f704ce3dea4e076d16f0f1ca7965d68e84a2ad1c715775a9ed2acc05",
+      "compressed_groups": {
+        "Dependency assets": 3103933,
+        "Compose app assets": 3682632,
+        "Android resources and metadata": 5395881,
+        "DEX code": 23033260,
+        "Native libraries": 41093952
+      },
+      "native_by_abi": {
+        "x86": 11575480,
+        "x86_64": 11643112,
+        "arm64-v8a": 11081752,
+        "armeabi-v7a": 6793608
+      },
+      "orphan_pqc_candidates": [
+        {
+          "path": "org/bouncycastle/pqc/crypto/picnic/lowmc.properties",
+          "compressed": 1570443,
+          "raw": 3640348
+        },
+        {
+          "path": "org/bouncycastle/pqc/crypto/sike/p434.properties",
+          "compressed": 376709,
+          "raw": 663990
+        },
+        {
+          "path": "org/bouncycastle/pqc/crypto/sike/p503.properties",
+          "compressed": 437407,
+          "raw": 765399
+        },
+        {
+          "path": "org/bouncycastle/pqc/crypto/sike/p610.properties",
+          "compressed": 645762,
+          "raw": 1154869
+        },
+        {
+          "path": "org/bouncycastle/pqc/crypto/sike/p751.properties",
+          "compressed": 1107749,
+          "raw": 1939925
+        }
+      ]
+    },
+    "release_universal": {
+      "bytes": 56272361,
+      "sha256": "887a3d55155a4095d66512b1e85cde5c3328502aec5d05fbc986f877f9f92c1a",
+      "compressed_groups": {
+        "Android resources and metadata": 4941738,
+        "Dependency assets": 2905128,
+        "DEX code": 3628191,
+        "Native libraries": 41093952,
+        "Compose app assets": 3507254
+      },
+      "native_by_abi": {
+        "arm64-v8a": 11081752,
+        "armeabi-v7a": 6793608,
+        "x86": 11575480,
+        "x86_64": 11643112
+      },
+      "orphan_pqc_candidates": [
+        {
+          "path": "org/bouncycastle/pqc/crypto/picnic/lowmc.properties",
+          "compressed": 1570443,
+          "raw": 3640348
+        },
+        {
+          "path": "org/bouncycastle/pqc/crypto/sike/p434.properties",
+          "compressed": 376709,
+          "raw": 663990
+        },
+        {
+          "path": "org/bouncycastle/pqc/crypto/sike/p503.properties",
+          "compressed": 437407,
+          "raw": 765399
+        },
+        {
+          "path": "org/bouncycastle/pqc/crypto/sike/p610.properties",
+          "compressed": 645762,
+          "raw": 1154869
+        },
+        {
+          "path": "org/bouncycastle/pqc/crypto/sike/p751.properties",
+          "compressed": 1107749,
+          "raw": 1939925
+        }
+      ]
+    },
+    "release_arm64": {
+      "bytes": 26186023,
+      "sha256": "613cc53fe16c37236bcb055e4baec6ed8d6846bff6fd3ae4715a9bacde87cc89",
+      "compressed_groups": {
+        "Android resources and metadata": 4941738,
+        "Dependency assets": 2905128,
+        "DEX code": 3628191,
+        "Native libraries": 11081752,
+        "Compose app assets": 3507254
+      },
+      "native_by_abi": {
+        "arm64-v8a": 11081752
+      },
+      "orphan_pqc_candidates": [
+        {
+          "path": "org/bouncycastle/pqc/crypto/picnic/lowmc.properties",
+          "compressed": 1570443,
+          "raw": 3640348
+        },
+        {
+          "path": "org/bouncycastle/pqc/crypto/sike/p434.properties",
+          "compressed": 376709,
+          "raw": 663990
+        },
+        {
+          "path": "org/bouncycastle/pqc/crypto/sike/p503.properties",
+          "compressed": 437407,
+          "raw": 765399
+        },
+        {
+          "path": "org/bouncycastle/pqc/crypto/sike/p610.properties",
+          "compressed": 645762,
+          "raw": 1154869
+        },
+        {
+          "path": "org/bouncycastle/pqc/crypto/sike/p751.properties",
+          "compressed": 1107749,
+          "raw": 1939925
+        }
+      ]
+    }
+  },
+  "abi_experiment": {
+    "retained_entries_byte_identical": 636,
+    "removed_entries": [
+      "lib/armeabi-v7a/libandroidx.graphics.path.so",
+      "lib/armeabi-v7a/libdatastore_shared_counter.so",
+      "lib/armeabi-v7a/libmlkit_google_ocr_pipeline.so",
+      "lib/x86/libandroidx.graphics.path.so",
+      "lib/x86/libdatastore_shared_counter.so",
+      "lib/x86/libmlkit_google_ocr_pipeline.so",
+      "lib/x86_64/libandroidx.graphics.path.so",
+      "lib/x86_64/libdatastore_shared_counter.so",
+      "lib/x86_64/libmlkit_google_ocr_pipeline.so"
+    ],
+    "tracked_build_changes": false,
+    "uses_temporary_external_init_script": true,
+    "normal_universal_output_restored": true,
+    "runtime_device_test_executed": false
+  },
+  "findings": {
+    "pqc_total_compressed_bytes": 4138070,
+    "pqc_total_raw_bytes": 8164531,
+    "pqc_loader_classes_in_release_mapping": 0,
+    "pqc_resource_exclusions_applied": false,
+    "projected_arm64_bytes_after_candidate_resource_removal": 22047953,
+    "projection_is_not_a_built_or_runtime_verified_artifact": true,
+    "onboarding_images_bytes": 587562,
+    "active_wordmark_images_bytes": 394841,
+    "sign_in_photo_bytes": 1937453,
+    "sign_in_photo_pixels": [
+      3024,
+      4032
+    ],
+    "sign_in_rgba_pixel_budget_bytes": 48771072,
+    "pixel_budget_is_not_measured_process_memory": true
+  }
+}

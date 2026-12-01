@@ -71,6 +71,16 @@ android {
         versionName = appVersionName
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
+    // Opt in for direct sharing; the normal Studio/debug build and universal APK stay available.
+    // App Bundles retain every supported ABI and let Play select the device configuration.
+    splits {
+        abi {
+            isEnable = providers.gradleProperty("splitApks").map(String::toBooleanStrict).getOrElse(false)
+            reset()
+            include("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
+            isUniversalApk = false
+        }
+    }
     testOptions {
         // Each method retains its full lifecycle scenario; a crash cannot abort later tests.
         execution = "ANDROIDX_TEST_ORCHESTRATOR"
@@ -112,5 +122,19 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+    }
+}
+
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        // R8 removes these Picnic/SIKE algorithms and their loaders. Their large parameter
+        // tables otherwise survive Java-resource merging. Keep PDFBox's used crypto intact.
+        variant.packaging.resources.excludes.addAll(
+            "org/bouncycastle/pqc/crypto/picnic/lowmc.properties",
+            "org/bouncycastle/pqc/crypto/sike/p434.properties",
+            "org/bouncycastle/pqc/crypto/sike/p503.properties",
+            "org/bouncycastle/pqc/crypto/sike/p610.properties",
+            "org/bouncycastle/pqc/crypto/sike/p751.properties",
+        )
     }
 }

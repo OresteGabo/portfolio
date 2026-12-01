@@ -45,6 +45,15 @@ jobs:
           python3 -m unittest discover -s scripts/tests -p 'test_*.py'
       - name: Tests, full release lint, unsigned release bundle
         run: ./gradlew --no-daemon :core:jvmTest :core:testAndroidHostTest :app:shared:testAndroidHostTest :app:androidApp:lintRelease :app:androidApp:bundleRelease
+      # AGP 9.3 cannot bundle multiple shrunk APK resource outputs (issue 402800800).
+      # Keep the normal AAB build separate; code/resource shrinking stays enabled.
+      - name: Build per-ABI release APKs
+        run: ./gradlew --no-daemon -PsplitApks=true :app:androidApp:assembleRelease
+      - name: Verify release package contents and per-ABI size budgets
+        run: >-
+          python3 scripts/apk-size-report.py
+          --split-metadata app/androidApp/build/outputs/apk/release/output-metadata.json
+          --verify-release --max-mib 30 --json app/androidApp/build/outputs/apk/release/size-report.json
       - name: Keep unsigned artifact and test evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -53,6 +62,7 @@ jobs:
           retention-days: 7
           path: |
             app/androidApp/build/outputs/bundle/release/*.aab
+            app/androidApp/build/outputs/apk/release/size-report.json
             app/androidApp/build/reports/lint-results-release.*
             app/shared/build/reports/tests/
             core/build/reports/tests/
