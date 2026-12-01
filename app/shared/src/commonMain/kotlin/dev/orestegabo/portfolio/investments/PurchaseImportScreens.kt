@@ -18,9 +18,15 @@ fun PendingBondScreen(model: PortfolioModel, initialIssueId: String? = null, don
     var selectedId by rememberSaveable(initialIssueId) { mutableStateOf(initialIssueId ?: choices.lastOrNull { it.text("settlementDate") <= Today.toString() }?.text("id") ?: choices.firstOrNull()?.text("id")) }
     val issue = choices.find { it.text("id") == selectedId }
     var amount by rememberSaveable(initialIssueId) { mutableStateOf(ApplicationAmountStep.toString()) }
+    val draft = issue?.let { runCatching { pendingBondInput(it, amount.toInputNumberOrNull() ?: 0.0, today) }.getOrNull() }
+    val form = issue?.let { bondApplicationFor(it, model.documents) }
+    val estimate = draft?.let { pending -> form?.optJSONObject("bidTerms")?.let { terms ->
+        bondSettlementEstimate(pending.getDouble("faceValue"), terms, form.text("id"), fees = PendingBondCommission,
+            pricePercent = issue?.optJSONObject("issuance")?.optDouble("pricePercent", 100.0) ?: 100.0,
+            priceConfirmed = issue?.optJSONObject("issuance") != null)
+    } }
     val initialSelection by rememberSaveable(initialIssueId) { mutableStateOf(selectedId) }
     var choosing by remember { mutableStateOf(false) }
-    val draft = issue?.let { runCatching { pendingBondInput(it, amount.toInputNumberOrNull() ?: 0.0, today) }.getOrNull() }
     rememberFormBackHandler(selectedId != initialSelection || amount != ApplicationAmountStep.toString(), model.busy, done)
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         if (choices.isEmpty() && model.busy) item { LoadingState() }
@@ -29,8 +35,8 @@ fun PendingBondScreen(model: PortfolioModel, initialIssueId: String? = null, don
             item { PendingBondHeader(issue?.let(::calendarBondName) ?: "Choose a bond", issue?.text("settlementDate").orEmpty(),
                 issue?.text("maturityDate").orEmpty(), choose = if (initialIssueId == null) ({ choosing = true }) else null) }
             item { PendingPurchaseNotice() }
-            item { ApplicationAmountSelector("Amount applied (RWF)", amount, { amount = it }, enabled = issue != null && !model.busy) }
-            item { PendingPurchaseSummary(amount.toInputNumberOrNull() ?: 0.0) }
+            item { ApplicationAmountSelector("Face value requested (RWF)", amount, { amount = it }, enabled = issue != null && !model.busy) }
+            item { if (estimate != null) BondSettlementSummary(estimate) else PendingPurchaseSummary(amount.toInputNumberOrNull() ?: 0.0) }
             item { Button(enabled = draft != null && !model.busy, onClick = { draft?.let { purchase ->
                 if (issue != null && calendarTemporaryPurchaseAllowed(issue, Today)) model.savePurchase(purchase, null, done)
             } }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { AppText("Save pending purchase") } }

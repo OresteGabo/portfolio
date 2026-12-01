@@ -25,6 +25,7 @@ internal fun ApplicationFormConversationReview(model: PortfolioModel,review: Jso
     AppText("This is an application form, not a purchase confirmation. Saving it does not add an investment.",style=MaterialTheme.typography.bodySmall)
     Fact("Bond",fields.text("bondName"));Fact("Auction date",displayDate(fields.text("issuanceDate")))
     Fact("Settlement",displayDate(fields.text("settlementDate")));Fact("Maturity",displayDate(fields.text("maturityDate")))
+    BondApplicationPriceTerms(fields)
     if(!mayUploadBondApplication(model.user)) { AppText("Only the owner can upload bond application forms.");return }
     if(issue==null) { AppText("This form does not match a published calendar issuance.",color=MaterialTheme.colorScheme.error);return }
     if(!bondApplicationUploadAllowed(issue,Today)) { AppText("Application form uploads are unavailable for this issuance.");return }

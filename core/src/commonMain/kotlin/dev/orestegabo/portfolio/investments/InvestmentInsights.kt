@@ -91,9 +91,11 @@ fun PortfolioSnapshot.purchaseFeeAnalysis(asOf: LocalDate): PurchaseFeeAnalysis 
         if (date == null || !p.text("currency").validCurrency() || face == null || face <= 0 || price == null || price <= 0 || accrued == null || fees == null) {
             invalid(p, p.text("bondName")); continue
         }
-        val consideration = decimalAmount(listOf(face, price), 100)
+        val estimate = p.validBondSettlementEstimate()
+        val consideration = estimate?.getDouble("cleanConsideration") ?: decimalAmount(listOf(face, price), 100)
         rows += PurchaseFeeLine(p.text("id"), p.text("bondName"), p.text("currency"), date, PurchaseFeeKind.BOND,
-            consideration, accrued, fees, p.bondCashCost())
+            consideration, estimate?.getDouble("accruedInterest") ?: accrued, estimate?.getDouble("fees") ?: fees,
+            estimate?.getDouble("cashCost") ?: p.bondCashCost())
     }
     for (p in holdings.filter { it.text("status") in setOf("active", "sold") } + pendingShares()) {
         val date = calendarDate(p.text("tradeDate"))

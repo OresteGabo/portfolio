@@ -353,7 +353,11 @@ fun InvestmentApp(model: PortfolioModel) {
                             if (model.documentPreview?.source?.text("category") == "Statement" && !model.locked) IconButton(enabled = !model.busy, onClick = {
                                 model.showStatementDocumentReview(model.documentPreview!!.source.text("id"))
                             }) { AppIcon(Icons.Outlined.FactCheck, "Review statement records") }
-                            model.documentPreview?.source?.takeIf { it.text("category") == BOND_APPLICATION_CATEGORY }?.let { form ->
+                            model.documentPreview?.source?.takeIf { it.text("category") == BOND_APPLICATION_CATEGORY }?.let { source ->
+                                val form = model.documents.firstOrNull { it.text("id") == source.text("id") } ?: source
+                                if (mayUploadBondApplication(model.user) && !model.locked) IconButton(enabled = !model.busy, onClick = {
+                                    model.refreshBondApplicationForm(form)
+                                }) { AppIcon(Icons.Outlined.Refresh, "Refresh form data") }
                                 val issue = model.calendar.firstOrNull { it.text("id") == form.optJSONObject("applicationForm")?.text("calendarId") }
                                 if (issue != null && applicationBidAllowed(form, issue, bondSubscriptionDate(kotlin.time.Clock.System.now()))) {
                                     TextButton(enabled = !model.busy, onClick = { model.startApplicationBid(form) }) { AppText("Record bid") }

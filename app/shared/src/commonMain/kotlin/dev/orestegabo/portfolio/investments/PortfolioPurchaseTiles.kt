@@ -171,10 +171,17 @@ fun BondPurchaseFacts(purchase: JsonRecord) {
         "accountReference" to "Account", "scheduleConfidence" to "Schedule", "firstCouponDate" to "First coupon")
         .forEach { (key, label) -> if (purchase.text(key).isNotBlank()) DetailValueRow(label, purchase.text(key)) }
     DetailValueRow("Bond principal", purchase.optDouble("faceValue", Double.NaN).takeIf { it.isFinite() }?.let { money(it, currency) } ?: "—")
-    DetailValueRow("Price", "${purchase.optDouble("pricePercent", 100.0)}%")
+    val estimate = purchase.validBondSettlementEstimate()
+    DetailValueRow(if (estimate?.optBoolean("cleanPriceEstimated") == true) "Provisional clean price" else "Price",
+        "${estimate?.optDouble("cleanPricePercent") ?: purchase.optDouble("pricePercent", 100.0)}%")
     DetailValueRow("Fees", money(purchase.optDouble("feesPaid", 0.0), currency))
-    DetailValueRow("Accrued interest paid", money(purchase.optDouble("accruedInterestPaid", 0.0), currency))
-    DetailValueRow("Total cash cost", money(purchase.bondCashCost(), currency))
+    if (estimate != null) {
+        DetailValueRow("Estimated accrued interest", money(estimate.getDouble("accruedInterest"), currency))
+        DetailValueRow("Estimated amount payable", "≈ ${money(purchase.bondCashCost(), currency)}")
+    } else {
+        DetailValueRow("Accrued interest paid", money(purchase.optDouble("accruedInterestPaid", 0.0), currency))
+        DetailValueRow("Total cash cost", money(purchase.bondCashCost(), currency))
+    }
     DetailValueRow("Coupon rate", purchase.optDouble("couponRate", Double.NaN).takeIf { it.isFinite() }?.let(::percent) ?: "—")
     DetailValueRow("Withholding tax", purchase.optDouble("withholdingTaxRate", Double.NaN).takeIf { it.isFinite() }?.let(::percent) ?: "—")
     if (purchase.has("couponFrequency")) DetailValueRow("Payments per year", purchase.text("couponFrequency"))

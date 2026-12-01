@@ -82,7 +82,7 @@ internal fun PendingPurchaseSummary(amount: Double) {
             Fact("Commission", money(PendingBondCommission, "RWF"))
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .5f))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                AppText("Total paid", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                AppText("Estimated amount payable", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
                 FinancialText(money(amount + PendingBondCommission, "RWF"), Modifier.weight(1.5f), style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, textAlign = TextAlign.End,
                     maxLines = 1, autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = 20.sp))

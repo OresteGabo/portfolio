@@ -45,7 +45,8 @@ class CalendarApplicationFormTest {
             .put("category", "Bond application").put("visibility", "shared")
             .put("originalFileName", "synthetic-application.pdf").put("downloadUrl", "/api/bonds/documents/shared-application")
             .put("applicationForm", JsonRecord(issue.toString()).put("calendarId", issue.text("id")))
-        if (parsedTerms) form.put("bidTerms", JsonRecord(issue.toString()).put("bondName", "FXD SYNTHETIC 5YRS").put("issuanceDate", closing.toString()))
+        if (parsedTerms) form.put("bidTerms", JsonRecord(issue.toString()).put("bondName", "FXD SYNTHETIC 5YRS")
+            .put("issuanceDate", closing.toString()).put("accruedInterestPer100", 4.865))
         val pdf = readerFixturePdf(pageCount = 1)
         val shares = AtomicInteger()
         val downloads = AtomicInteger()
@@ -98,7 +99,7 @@ class CalendarApplicationFormTest {
             }
             throw AssertionError("Missing calendar/PDF control: $text; visible: ${nodes().map { it.text ?: it.contentDescription }}")
         }
-        fun click(text: String) {
+        fun scrollTo(text: String) {
             repeat(16) {
                 if (find(text) == null) {
                     nodes().filter { it.isScrollable && !it.isEditable }.maxByOrNull { Rect().also(it::getBoundsInScreen).height() }
@@ -107,6 +108,9 @@ class CalendarApplicationFormTest {
                 }
             }
             await(text)
+        }
+        fun click(text: String) {
+            scrollTo(text)
             var n = find(text)
             while (n != null) {
                 if (n.isClickable) { assertTrue(n.performAction(AccessibilityNodeInfo.ACTION_CLICK)); i.waitForIdleSync(); return }
@@ -147,6 +151,10 @@ class CalendarApplicationFormTest {
                                         .put("status","submitted").put("purchaseDate",today.toString()).put("settlementDate",issue.text("settlementDate")).put("maturityDate",issue.text("maturityDate"))
                                         .put("tenorYears",5).put("faceValue",1000000).put("pricePercent",100).put("feesPaid",0).put("accruedInterestPaid",0).put("couponRate",0).put("couponFrequency",2)
                                         .put("withholdingTaxRate",.05).put("scheduleConfidence","estimated").put("currency","RWF").put("market","primary").put("applicationFormDocumentId",form.text("id"))
+                                    savedBid!!.put("settlementEstimate", JsonRecord().put("documentId", form.text("id"))
+                                        .put("currency", "RWF").put("settlementDate", issue.text("settlementDate")).put("faceValue", 1000000)
+                                        .put("accruedInterestPer100", 4.865).put("accruedInterest", 48650).put("cleanPricePercent", 100)
+                                        .put("cleanPriceEstimated", true).put("cleanConsideration", 1000000).put("fees", 0).put("cashCost", 1048650))
                                     JsonRecord().put("purchase",savedBid).toString()
                                 }
                                 "/api/bonds/purchases" -> {
@@ -200,6 +208,7 @@ class CalendarApplicationFormTest {
                 readerFixtureScreenshot(window, File(i.targetContext.filesDir, "calendar-month-reminder.png"))
                 click("Open application form")
                 await("Share PDF"); await("1 / 1")
+                assertNull("Regular accounts cannot refresh shared form metadata", find("Refresh form data"))
                 assertEquals("Opening must not share automatically", 0, shares.get())
                 assertEquals(1, downloads.get())
                 readerFixtureScreenshot(window, File(i.targetContext.filesDir, "calendar-application-preview.png"))
@@ -212,7 +221,7 @@ class CalendarApplicationFormTest {
                 assertNull(find("Upload application form"))
                 readerFixtureScreenshot(window, File(i.targetContext.filesDir, "calendar-application-return.png"))
                 click("Add temporary purchase")
-                await(if (parsedTerms) "Bid amount (RWF)" else "Amount applied (RWF)")
+                await("Face value requested (RWF)")
                 assertNull("Calendar has already chosen the bond", find("Choose bond"))
                 assertNull(find("Choose a bond"))
                 assertFalse("Amount selection must not open a keyboard", nodes().any { it.isEditable })
@@ -232,11 +241,22 @@ class CalendarApplicationFormTest {
                 repeat(9) { index -> click("Increase amount"); awaitAmount(formatNumber((index + 2) * 100000.0)) }
                 awaitAmount("1,000,000")
                 readerFixtureScreenshot(window, File(i.targetContext.filesDir, "calendar-amount-selector.png"))
+                if (parsedTerms) {
+                    scrollTo("Estimated accrued interest"); await("RWF 48,650")
+                    scrollTo("Estimated amount payable"); scrollTo("≈ RWF 1,048,650")
+                    await("Clean price is provisional. Final price and fees may differ.")
+                    readerFixtureScreenshot(window, File(i.targetContext.filesDir, "calendar-bid-settlement-estimate.png"))
+                }
                 click(if (parsedTerms) "Save bid" else "Save pending purchase")
                 await("Calendar");click(if (parsedTerms) "FXD SYNTHETIC 5YRS" else issue.text("title"))
                 assertEquals(1,bids.get())
+                val savedPurchase = requireNotNull(savedBid)
+                assertEquals(1000000.0, savedPurchase.optDouble("faceValue"), 0.0)
+                assertEquals(0.0, savedPurchase.optDouble("accruedInterestPaid"), 0.0)
                 await("Pending")
-                assertFalse("Saved purchase must respect number hiding", nodes().any { it.text?.toString()?.contains("1,000,000") == true })
+                assertFalse("Saved purchase and estimate must respect number hiding", nodes().any { node ->
+                    listOf("1,000,000", "48,650", "1,048,650").any { node.text?.toString()?.contains(it) == true }
+                })
                 readerFixtureScreenshot(window,File(i.targetContext.filesDir,"calendar-bid-home.png"))
             }
         } finally {

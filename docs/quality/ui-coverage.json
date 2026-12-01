@@ -206,6 +206,16 @@
       "flow": "shared BNR application PDF with an internal link passes the real native reader and routes to application review, exact calendar matching, explicit blank-form sharing consent and document-only publication without purchase creation",
       "class": "ApplicationFormShareImportUiTest",
       "method": "sharedBlankFormNeedsExplicitConsentAndNeverCreatesAPurchase"
+    },
+    {
+      "flow": "calendar application-form preview/share, full-precision accrued-interest quotation, provisional settlement estimate, unchanged principal/paid amounts, saved estimate privacy and non-owner refresh exclusion",
+      "class": "CalendarApplicationFormTest",
+      "method": "calendarPreviewsTheSharedFormBeforeExplicitSharingAndRestoresTheMonth"
+    },
+    {
+      "flow": "calendar temporary purchase remains available with a selected bond when the saved form has no parsed bid terms",
+      "class": "CalendarApplicationFormTest",
+      "method": "calendarTemporaryPurchaseAutomaticallySelectsBondWithoutParsedFormTerms"
     }
   ]
 }

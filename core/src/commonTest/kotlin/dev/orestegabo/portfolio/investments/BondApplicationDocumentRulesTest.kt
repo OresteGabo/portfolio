@@ -32,4 +32,35 @@ Tender amount: ___________
             assertFailsWith<DocumentParseException> { InvestmentDocumentRules.parse(input) }
         }
     }
+    @Test fun applicationQuotesRetainUnitPrecisionAndNeverAssumeACleanPrice() {
+        val fields = InvestmentDocumentRules.parse(form).getJSONObject("fields")
+        assertEquals(4.865, fields.getDouble("accruedInterestPer100"))
+        assertFalse(fields.has("cleanPricePercent"))
+        for (label in listOf("Clean price", "Clean price (%)", "Clean price (per RWF 100)")) {
+            val explicit = InvestmentDocumentRules.parse(form + "\n$label: RWF 99.875%\n").getJSONObject("fields")
+            assertEquals(99.875, explicit.getDouble("cleanPricePercent"))
+        }
+        assertEquals(4.865001, InvestmentDocumentRules.parse(form.replace("4.865", "4.865001"))
+            .getJSONObject("fields").getDouble("accruedInterestPer100"))
+        assertEquals(0.0, InvestmentDocumentRules.parse(form.replace("4.865", "0.000"))
+            .getJSONObject("fields").getDouble("accruedInterestPer100"))
+    }
+
+    @Test fun missingOrMalformedQuotesRemainUnknownAndConflictingQuotesAreRejected() {
+        val absent = form.replace("(AI = FRW 4.865 per FRW 100)", "")
+        assertFalse(InvestmentDocumentRules.parse(absent).getJSONObject("fields").has("accruedInterestPer100"))
+        for (invalid in listOf("-4.865", "4e2", "4.8650001", "101", "4.865%", "4,86")) {
+            assertFalse(InvestmentDocumentRules.parse(form.replace("4.865", invalid))
+                .getJSONObject("fields").has("accruedInterestPer100"), invalid)
+        }
+        for (denominator in listOf("100.5", "100,000")) {
+            assertFalse(InvestmentDocumentRules.parse(form.replace("per FRW 100", "per FRW $denominator"))
+                .getJSONObject("fields").has("accruedInterestPer100"), denominator)
+        }
+        assertFailsWith<DocumentParseException> { InvestmentDocumentRules.parse(form + "\nAI = FRW 4.866 per FRW 100") }
+        assertFailsWith<DocumentParseException> { InvestmentDocumentRules.parse(form + "\nClean price: 99.5\nClean price: 100") }
+        assertFalse(InvestmentDocumentRules.parse(form + "\nClean price: 0")
+            .getJSONObject("fields").has("cleanPricePercent"))
+    }
+
 }

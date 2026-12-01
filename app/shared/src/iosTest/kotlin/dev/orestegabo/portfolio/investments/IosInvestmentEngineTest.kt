@@ -51,6 +51,7 @@ class IosInvestmentEngineTest {
             val review = assertNotNull(readPurchasePdf(picker, engine))
             assertEquals("bond-application", review.text("kind"))
             assertEquals("2026-12-16", review.getJSONObject("fields").text("issuanceDate"))
+            assertEquals(4.865, review.getJSONObject("fields").getDouble("accruedInterestPer100"))
             assertFalse(review.getJSONObject("fields").has("faceValue"))
             println("Supplied application full native import verified (no content logged)")
         } finally { engine.destroy(); Dispatchers.resetMain() }

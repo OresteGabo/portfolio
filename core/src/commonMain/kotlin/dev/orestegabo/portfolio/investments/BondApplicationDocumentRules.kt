@@ -20,6 +20,21 @@ internal fun parseBondApplicationDocument(text: String,usedOcr: Boolean): JsonRe
     if(tenor !in 1..50 || issuance>settlement || settlement>=maturity)throw DocumentParseException()
     val fields=JsonRecord().put("bondName",normalized).put("tenorYears",tenor).put("issuanceDate",issuance)
         .put("settlementDate",settlement).put("maturityDate",maturity).put("issuer","BNR").put("currency","RWF")
+    optionalApplicationQuote(text, "(?:\\bAI\\b|Accrued\\s+Interest(?:\\s*\\(AI\\))?)\\s*(?:=|:)\\s*(?:FRW|RWF)\\s*([^\\s()]+)\\s+per\\s+(?:FRW|RWF)\\s*100(?![\\w.,])", 100.0)
+        ?.let { fields.put("accruedInterestPer100", it) }
+    optionalApplicationQuote(text, "Clean\\s+price(?:\\s*\\(\\s*(?:%|per\\s+(?:FRW|RWF)\\s*100)\\s*\\))?\\s*(?:=|:)\\s*(?:(?:FRW|RWF)\\s*)?([^\\s()]+)", 1000.0, positive = true)
+        ?.let { fields.put("cleanPricePercent", it) }
     return JsonRecord().put("kind","bond-application").put("fields",fields).put("usedOcr",usedOcr)
         .put("parser",parserIdentity("BNR","bond-application","treasury-bond-application"))
+}
+
+/** Missing or malformed optional quotes remain unknown; conflicting readable quotes are rejected. */
+private fun optionalApplicationQuote(text: String, expression: String, maximum: Double, positive: Boolean = false): Double? {
+    val tokens = pattern(expression).findAll(text).map { it.groupValues[1].let { token -> if (positive) token.removeSuffix("%") else token } }.toList()
+    if (tokens.isEmpty()) return null
+    val values = tokens.map { documentNumber(it, decimals = 6) }
+    if (values.any { it == null || it !in 0.0..maximum || positive && it <= 0 }) return null
+    val unique = values.filterNotNull().distinct()
+    if (unique.size != 1) throw DocumentParseException()
+    return unique.single()
 }

@@ -88,7 +88,7 @@ data class CurrencyInvestment(val currency: String, val bondFaceValue: Double, v
 private fun onOrBefore(value: String, today: LocalDate) =
     runCatching { LocalDate.parse(value) <= today }.getOrDefault(false)
 
-fun JsonRecord.bondCashCost() = decimalAmount(listOf(optDouble("faceValue", 0.0), optDouble("pricePercent", 100.0)), 100,
+fun JsonRecord.bondCashCost() = validBondSettlementEstimate()?.optDouble("cashCost") ?: decimalAmount(listOf(optDouble("faceValue", 0.0), optDouble("pricePercent", 100.0)), 100,
     addends = listOf(optDouble("accruedInterestPaid", 0.0), optDouble("feesPaid", 0.0)))
 
 fun JsonRecord.netAnnualBondCoupon() = decimalAmount(listOf(optDouble("faceValue", 0.0), optDouble("couponRate", 0.0)),

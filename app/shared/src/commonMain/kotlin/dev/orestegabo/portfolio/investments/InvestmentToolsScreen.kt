@@ -86,7 +86,7 @@ internal fun InvestmentToolsScreen(model: PortfolioModel, openCalendar: (LocalDa
                 AppText(totals.currency, fontWeight = FontWeight.SemiBold)
                 Fact("Purchases included", totals.purchases.size.toString())
                 Fact("Trade consideration", money(totals.consideration, totals.currency))
-                Fact("Accrued interest paid", money(totals.accruedInterest, totals.currency))
+                Fact("Accrued interest", money(totals.accruedInterest, totals.currency))
                 Fact("Bond buying fees", money(totals.bondFees, totals.currency))
                 Fact("Share buying fees", money(totals.equityFees, totals.currency))
                 Fact("Total buying fees", money(totals.fees, totals.currency))

@@ -267,6 +267,7 @@ class PortfolioModel(
     internal fun saveApplicationBid(form: JsonRecord, amount: Double, bidId: String, completed: () -> Unit) =
         applicationForms.saveApplicationBid(form, amount, bidId, completed)
     fun refreshBondApplicationForms() = applicationForms.refreshBondApplicationForms()
+    fun refreshBondApplicationForm(document: JsonRecord) = applicationForms.refreshBondApplicationForm(document)
     fun publishBondApplicationForm(issue: JsonRecord, bytes: ByteArray, completed: () -> Unit) =
         applicationForms.publishBondApplicationForm(issue, bytes, completed)
     var cashLedgerRequested by mutableStateOf(false)

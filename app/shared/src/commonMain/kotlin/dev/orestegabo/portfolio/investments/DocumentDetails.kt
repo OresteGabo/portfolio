@@ -45,6 +45,17 @@ internal fun DocumentDetailsScreen(model: PortfolioModel, document: JsonRecord,
                 }
             }
         }
+        if (document.text("category") == BOND_APPLICATION_CATEGORY) item {
+            val current = model.documents.firstOrNull { it.text("id") == document.text("id") } ?: document
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                DetailHeading("Application form terms")
+                current.optJSONObject("bidTerms")?.let { BondApplicationPriceTerms(it) }
+                if (mayUploadBondApplication(model.user)) TextButton(enabled = !model.busy, onClick = {
+                    model.refreshBondApplicationForm(current)
+                }) { AppIcon(Icons.Outlined.Refresh, null); Spacer(Modifier.width(8.dp)); AppText("Refresh form data") }
+                model.applicationFormsError?.let { AppText(it, color = MaterialTheme.colorScheme.error) }
+            }
+        }
         if (bonds.isNotEmpty() || shares.isNotEmpty()) item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 DetailHeading("Related investments")

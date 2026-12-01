@@ -74,6 +74,29 @@ internal class PortfolioApplicationForms(private val host: PortfolioApplicationF
         }
     }
 
+    /** Reinterpret the retained server PDF; no picker, upload or new document is involved. */
+    fun refreshBondApplicationForm(document: JsonRecord) = action {
+        require(!isGuest && mayUploadBondApplication(user)) { "Only the owner can refresh application form data." }
+        val id = document.text("id")
+        require(document.text("category") == BOND_APPLICATION_CATEGORY && id.matches(Regex("[A-Za-z0-9_-]{1,120}"))) {
+            "Choose a saved bond application form."
+        }
+        val refreshed = api.request("/api/bonds/application-forms/$id/refresh", "POST").optJSONObject("form")
+        require(refreshed != null && refreshed.text("id") == id && refreshed.text("category") == BOND_APPLICATION_CATEGORY) {
+            "The refreshed form could not be verified. Try again."
+        }
+        portfolio = portfolio.copy(documents = portfolio.documents.filterNot { it.text("id") == id } + refreshed)
+        applicationFormsError = null
+        try {
+            loadPrivateData(force = true)
+            message = "Form data refreshed."
+        } catch (cancelled: CancellationException) { throw cancelled }
+        catch (failure: Exception) {
+            if (failure is ApiException && failure.status == 401) throw failure
+            applicationFormsError = "Form data refreshed. Reload your portfolio to update the estimates."
+        }
+    }
+
     fun publishBondApplicationForm(issue: JsonRecord, bytes: ByteArray, completed: () -> Unit) = action {
         require(mayUploadBondApplication(user)) { "Only the owner can upload bond application forms." }
         val uploadId = Random.nextBytes(16).joinToString("") { (it.toInt() and 255).toString(16).padStart(2, '0') }
