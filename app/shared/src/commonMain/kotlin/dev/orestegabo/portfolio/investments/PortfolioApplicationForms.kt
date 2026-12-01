@@ -76,14 +76,8 @@ internal class PortfolioApplicationForms(private val host: PortfolioApplicationF
 
     fun publishBondApplicationForm(issue: JsonRecord, bytes: ByteArray, completed: () -> Unit) = action {
         require(mayUploadBondApplication(user)) { "Only the owner can upload bond application forms." }
-        validatePdfEnvelope(bytes)
-        val metadata = JsonRecord().put("category", BOND_APPLICATION_CATEGORY).put("visibility", "shared")
-            .put("calendarId", issue.text("id")).put("documentDate", issue.text("closingBookDate"))
-            .put("label", "Bond application form").put("instrumentName", issue.text("title")).put("issuer", "BNR")
         val uploadId = Random.nextBytes(16).joinToString("") { (it.toInt() and 255).toString(16).padStart(2, '0') }
-        val response = uploader.upload(bytes, uploadId, metadata = { metadata }, stopAtDocument = true)
-        val saved = response.text("documentId").isNotBlank()
-        require(saved) { "The application form could not be saved. Try again." }
+        uploader.uploadApplicationForm(issue, bytes, uploadId)
         completed()
         message = "Shared application form saved."
         try { fetchBondApplicationForms() }
@@ -95,4 +89,20 @@ internal class PortfolioApplicationForms(private val host: PortfolioApplicationF
     }
 
     fun clear() { applicationFormsError = null; applicationBidForm = null }
+}
+
+/** Both Calendar and Chat publish the same document metadata and never create a purchase. */
+internal suspend fun PdfChunkUploader.uploadApplicationForm(
+    issue: JsonRecord,
+    bytes: ByteArray,
+    uploadId: String,
+    progress: (Int, Int) -> Unit = { _, _ -> },
+): JsonRecord {
+    validatePdfEnvelope(bytes)
+    val metadata = JsonRecord().put("category", BOND_APPLICATION_CATEGORY).put("visibility", "shared")
+        .put("calendarId", issue.text("id")).put("documentDate", issue.text("closingBookDate"))
+        .put("label", "Bond application form").put("instrumentName", issue.text("title")).put("issuer", "BNR")
+    return upload(bytes, uploadId, metadata = { metadata }, stopAtDocument = true, progress = progress).also {
+        require(it.text("documentId").isNotBlank()) { "The application form could not be saved. Try again." }
+    }
 }

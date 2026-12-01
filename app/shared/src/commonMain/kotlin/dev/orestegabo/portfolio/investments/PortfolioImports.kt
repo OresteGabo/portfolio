@@ -351,13 +351,10 @@ internal class PortfolioImports(
         require(bondApplicationUploadAllowed(issue,host.today)) { "Application form uploads are unavailable for this issuance." }
         startSavingImport()
         try {
-            val metadata=JsonRecord().put("category",BOND_APPLICATION_CATEGORY).put("visibility","shared")
-                .put("calendarId",issue.text("id")).put("documentDate",issue.text("closingBookDate"))
-                .put("label","Bond application form").put("instrumentName",issue.text("title")).put("issuer","BNR")
-            val response=uploader.upload(requireNotNull(importedPdf),pdfUploadId,metadata={metadata},stopAtDocument=true,
-                progress={sent,count -> pdfImportProgress=PdfImportProgress(PdfImportStage.UPLOADING,"$sent / $count")})
-            uploadedDocument=response.text("documentId").takeIf(String::isNotBlank)
-            require(uploadedDocument!=null) { "The application form could not be saved. Try again." }
+            val response = uploader.uploadApplicationForm(issue, requireNotNull(importedPdf), pdfUploadId) { sent, count ->
+                pdfImportProgress = PdfImportProgress(PdfImportStage.UPLOADING, "$sent / $count")
+            }
+            uploadedDocument = response.text("documentId")
             finishImport(null)
             if(response.optBoolean("duplicate"))updateImport { it.copy(state=ImportState.EXISTS) }
             importedPdf=null;importedReview=null;retryPdf=null
