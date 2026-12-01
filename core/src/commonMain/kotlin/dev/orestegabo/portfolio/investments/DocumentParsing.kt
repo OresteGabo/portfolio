@@ -14,7 +14,7 @@ internal fun capture(text: String, expression: String): String {
     return values.firstOrNull().orEmpty()
 }
 internal fun familyCheck(text: String) {
-    val families = listOf(text.matchesPattern("""\bCLIENT\s+STATEMENT\b"""), text.matchesPattern("""\bEQUITY\s+(?:PURCHASE|SALE)\s+CONTRACT\s+NOTE\b"""), text.matchesPattern("""\b(?:INVESTOR\s+RESULTS|SUMMARY\s+MARKET\s+RESULTS)\b"""))
+    val families = listOf(text.matchesPattern("""TREASURY\s+BOND\s+APPLICATION\s+FORM"""), text.matchesPattern("""\bCLIENT\s+STATEMENT\b"""), text.matchesPattern("""\bEQUITY\s+(?:PURCHASE|SALE)\s+CONTRACT\s+NOTE\b"""), text.matchesPattern("""\b(?:INVESTOR\s+RESULTS|SUMMARY\s+MARKET\s+RESULTS)\b"""))
     if (families.count { it } > 1 || pattern("""INVESTOR\s+RESULTS""").findAll(text).count() > 1 || pattern("""SUMMARY\s+MARKET\s+RESULTS""").findAll(text).count() > 1 || text.matchesPattern("""INVESTOR\s+RESULTS""") && text.matchesPattern("""SUMMARY\s+MARKET\s+RESULTS""")) throw DocumentParseException()
 }
 internal fun parserIdentity(institution: String, type: String, format: String) = JsonRecord().put("institution", institution).put("documentType", type).put("format", format).put("version", 1)
@@ -43,6 +43,7 @@ fun documentNumber(token: String?, decimals: Int = 2): Double? {
 object InvestmentDocumentRules {
     fun parse(text: String, usedOcr: Boolean = false): JsonRecord {
         familyCheck(text)
+        parseBondApplicationDocument(text, usedOcr)?.let { return it }
         parseStatement(text, usedOcr)?.let { return it }
         parseIssuance(text, usedOcr)?.let { return it }
         val equity = parseEquity(text, usedOcr)

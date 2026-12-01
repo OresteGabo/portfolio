@@ -174,6 +174,8 @@ class PortfolioModel(
         override val documents get() = this@PortfolioModel.documents
         override val shareOrders get() = this@PortfolioModel.shareOrders
         override val statementItems get() = this@PortfolioModel.statementItems
+        override val canPublishApplicationForms get() = mayUploadBondApplication(this@PortfolioModel.user)
+        override val calendar get() = this@PortfolioModel.calendar
         override val canPublishPublicData get() = this@PortfolioModel.canPublishPublicData
         override fun action(block: suspend () -> Unit) = this@PortfolioModel.action(block)
         override suspend fun refreshAfterWrite(success: String) = this@PortfolioModel.refreshAfterWrite(success)
@@ -935,6 +937,8 @@ class PortfolioModel(
         refreshAfterWrite("Purchase confirmed. No personal PDF was added.")
     }
 
+    fun saveImportedApplicationForm(review: JsonRecord, sharingConfirmed: Boolean, completed: () -> Unit) =
+        imports.saveImportedApplicationForm(review, sharingConfirmed, completed)
     fun saveImportedIssuance(review: JsonRecord, confirmationTarget: JsonRecord? = null, sharingConfirmed: Boolean = false, completed: () -> Unit) =
         imports.saveImportedIssuance(review, confirmationTarget, sharingConfirmed, completed)
 

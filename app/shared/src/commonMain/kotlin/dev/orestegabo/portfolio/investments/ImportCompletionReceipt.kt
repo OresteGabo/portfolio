@@ -22,6 +22,7 @@ internal fun ImportCompletionReceipt(entry: ImportReceipt, document: JsonRecord?
     val type = when (entry.kind) {
         "equity" -> "Share contract"
         "bond" -> "Bond confirmation"
+        "bond-application" -> "Bond application form"
         "bond-issuance" -> "Issuance report"
         "statement" -> "Account statement"
         else -> "PDF document"

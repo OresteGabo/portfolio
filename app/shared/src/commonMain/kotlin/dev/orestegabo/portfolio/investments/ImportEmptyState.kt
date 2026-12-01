@@ -31,7 +31,7 @@ internal fun ImportEmptyState(modifier: Modifier = Modifier) {
             Modifier.widthIn(max = 300.dp), style = MaterialTheme.typography.bodyMedium,
             color = colours.onSurfaceVariant, textAlign = TextAlign.Center)
         Spacer(Modifier.height(18.dp))
-        AppText("Bond confirmations · Share contracts\nIssuance reports · BK Capital statements",
+        AppText("Bond confirmations · Share contracts\nApplications · Issuance reports · BK Capital statements",
             Modifier.widthIn(max = 300.dp), style = MaterialTheme.typography.labelSmall,
             color = colours.onSurfaceVariant, textAlign = TextAlign.Center)
     }

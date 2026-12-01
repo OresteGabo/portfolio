@@ -336,7 +336,7 @@ private fun importTime(raw: String): String = runCatching {
 private fun importStatus(entry: ImportReceipt) = when (entry.state) {
     ImportState.READING -> "Reading your PDF"
     ImportState.SAVING -> "Saving your import"
-    ImportState.REVIEW -> when (entry.kind) { "bond" -> "Bond confirmation detected"; "equity" -> "Share contract detected"; "statement" -> "Statement detected"; "bond-issuance" -> "Issuance report detected"; else -> "PDF needs review" }
+    ImportState.REVIEW -> when (entry.kind) { "bond" -> "Bond confirmation detected"; "equity" -> "Share contract detected"; "statement" -> "Statement detected"; "bond-application" -> "Application form detected"; "bond-issuance" -> "Issuance report detected"; else -> "PDF needs review" }
     ImportState.SAVED -> "Import complete"
     ImportState.EXISTS -> "Already in Library"
     ImportState.FAILED -> "Import needs attention"

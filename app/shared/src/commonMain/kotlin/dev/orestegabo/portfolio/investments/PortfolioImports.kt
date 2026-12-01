@@ -16,6 +16,9 @@ internal interface PortfolioImportHost {
     val shareOrders: List<JsonRecord>
     val statementItems: List<JsonRecord>
     val canPublishPublicData: Boolean
+    val canPublishApplicationForms: Boolean get() = false
+    val calendar: List<JsonRecord> get() = emptyList()
+    val today: kotlinx.datetime.LocalDate get() = Today
     fun action(block: suspend () -> Unit)
     suspend fun refreshAfterWrite(success: String)
 }
@@ -52,7 +55,7 @@ internal class PortfolioImports(
     internal fun activeImportReceipt() = importJournal.find(activeImportId)
     private fun updateImport(change: (ImportReceipt) -> ImportReceipt) { activeImportId?.let { importJournal.update(it, change) } }
     private fun startSavingImport() { updateImport { it.copy(state = ImportState.SAVING, error = "") } }
-    private fun finishImport(outcome: ImportOutcome, purchaseId: String = "", recorded: Int = 0, missing: Int = 0) {
+    private fun finishImport(outcome: ImportOutcome?, purchaseId: String = "", recorded: Int = 0, missing: Int = 0) {
         updateImport { it.copy(state = ImportState.SAVED, error = "", outcome = outcome,
             documentId = uploadedDocument ?: it.documentId, purchaseId = purchaseId, recorded = recorded, missing = missing) }
     }
@@ -337,6 +340,30 @@ internal class PortfolioImports(
             completed()
             host.refreshAfterWrite("Statement PDF saved and records checked.")
         } finally { pdfImportProgress = null }
+    }
+
+    fun saveImportedApplicationForm(review: JsonRecord, sharingConfirmed: Boolean, completed: () -> Unit) = host.action {
+        require(host.canPublishApplicationForms) { "Only the owner can upload bond application forms." }
+        require(importedReview === review && importedPdf != null) { "Choose the PDF again before saving." }
+        require(sharingConfirmed) { "Confirm this is a blank form with no personal details." }
+        val issue=applicationFormIssue(review,host.calendar)
+            ?: error("This form does not match a published calendar issuance.")
+        require(bondApplicationUploadAllowed(issue,host.today)) { "Application form uploads are unavailable for this issuance." }
+        startSavingImport()
+        try {
+            val metadata=JsonRecord().put("category",BOND_APPLICATION_CATEGORY).put("visibility","shared")
+                .put("calendarId",issue.text("id")).put("documentDate",issue.text("closingBookDate"))
+                .put("label","Bond application form").put("instrumentName",issue.text("title")).put("issuer","BNR")
+            val response=uploader.upload(requireNotNull(importedPdf),pdfUploadId,metadata={metadata},stopAtDocument=true,
+                progress={sent,count -> pdfImportProgress=PdfImportProgress(PdfImportStage.UPLOADING,"$sent / $count")})
+            uploadedDocument=response.text("documentId").takeIf(String::isNotBlank)
+            require(uploadedDocument!=null) { "The application form could not be saved. Try again." }
+            finishImport(null)
+            if(response.optBoolean("duplicate"))updateImport { it.copy(state=ImportState.EXISTS) }
+            importedPdf=null;importedReview=null;retryPdf=null
+            host.refreshAfterWrite("Shared application form saved.")
+            completed()
+        } finally { pdfImportProgress=null }
     }
 
     fun saveImportedIssuance(review: JsonRecord, confirmationTarget: JsonRecord? = null, sharingConfirmed: Boolean = false, completed: () -> Unit) = host.action {

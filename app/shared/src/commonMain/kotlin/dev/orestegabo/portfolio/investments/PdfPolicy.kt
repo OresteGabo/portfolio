@@ -4,7 +4,7 @@ const val MAX_PDF_BYTES = 10 * 1024 * 1024
 const val MAX_PDF_PAGES = 10
 const val MAX_OCR_PAGES = 5
 const val MAX_PDF_TEXT = 200_000
-const val PDF_READ_ERROR = "Could not read this purchase PDF. Use a BNR result, share purchase contract or BK Capital statement, up to 10 MB and 10 pages."
+const val PDF_READ_ERROR = "Could not read this investment PDF. Use a BNR application form or result, share purchase contract or BK Capital statement, up to 10 MB and 10 pages."
 private val PDF_HEADER = Regex("^%PDF-(?:1\\.[0-7]|2\\.0)[\\r\\n\\t ]")
 
 fun validatePdfEnvelope(bytes: ByteArray) {

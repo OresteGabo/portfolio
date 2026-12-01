@@ -23,7 +23,7 @@ internal fun decodeImportHistory(raw: String?): List<ImportReceipt> = runCatchin
         val state = ImportState.valueOf(row.text("state"))
         ImportReceipt(row.text("id"), importDisplayName(row.text("fileName")), row.text("createdAt"),
             if (state in listOf(ImportState.READING, ImportState.REVIEW, ImportState.SAVING)) ImportState.INTERRUPTED else state,
-            kind = row.text("kind").takeIf { it in listOf("bond", "equity", "statement", "bond-issuance") }.orEmpty(),
+            kind = row.text("kind").takeIf { it in listOf("bond", "equity", "statement", "bond-issuance", "bond-application") }.orEmpty(),
             digest = row.text("digest").takeIf { it.matches(Regex("[a-f0-9]{64}")) }.orEmpty(),
             documentId = row.text("documentId").take(120), purchaseId = row.text("purchaseId").take(120),
             targetId = row.text("targetId").take(120), statementId = row.text("statementId").take(120),

@@ -25,7 +25,7 @@ open class KotlinInvestmentEngine(
                             val (text, ocr) = extract(requireNotNull(pdf)) { onProgress(it) }
                             ensureActive()
                             try { InvestmentDocumentRules.parse(text, ocr) }
-                            catch (_: DocumentParseException) { error("Could not recognize this PDF. Use a BNR bond result, share purchase contract or BK Capital statement.") }
+                            catch (_: DocumentParseException) { error("Could not recognize this PDF. Use a BNR application form or result, share purchase contract or BK Capital statement.") }
                         }
                         else -> error("Unknown investment operation.")
                     }

@@ -20,6 +20,7 @@ internal fun ConversationReview(model: PortfolioModel, review: JsonRecord, targe
     }
     when (review.text("kind")) {
         "bond", "equity" -> PurchaseConversationReview(model, review, related, entry, done)
+        "bond-application" -> ApplicationFormConversationReview(model,review,entry,done)
         "bond-issuance" -> IssuanceConversationReview(model, review, related, entry, done)
         "statement" -> {
             AppText("BK Capital statement", fontWeight = FontWeight.SemiBold)

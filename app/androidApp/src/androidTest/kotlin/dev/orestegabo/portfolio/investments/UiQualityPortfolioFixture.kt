@@ -10,7 +10,7 @@ internal class UiQualityPortfolioFixture(lotCount: Int = 1, purchaseRecords: Lis
     private val documentRecords: List<JsonRecord> = emptyList(), pendingRecords: List<JsonRecord> = emptyList(),
     initialSnapshotGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null, bondRecords: List<JsonRecord> = emptyList(),
     owner: Boolean = false, accountRecords: List<JsonRecord> = emptyList(),
-    notificationRecords: List<JsonRecord> = emptyList()) : AutoCloseable {
+    notificationRecords: List<JsonRecord> = emptyList(), calendarRecords: List<JsonRecord> = emptyList()) : AutoCloseable {
     val settings = object : ServerSettings {
         override fun readOrigin() = "https://ui-quality.example.test"
         override fun writeOrigin(origin: String) = Unit
@@ -113,7 +113,7 @@ internal class UiQualityPortfolioFixture(lotCount: Int = 1, purchaseRecords: Lis
         respond(body, headers = headersOf(HttpHeaders.ContentType, "application/json"))
     }
     private val api = PortfolioApi("https://ui-quality.example.test", engine)
-    val model = PortfolioModel(settings, assets = { "[]".encodeToByteArray() }, apiFactory = { api }, deferAccountStartup = true)
+    val model = PortfolioModel(settings, assets = { name -> (if(name=="issuance-calendar.json")JsonList(calendarRecords).toString() else "[]").encodeToByteArray() }, apiFactory = { api }, deferAccountStartup = true)
     val selected = JsonRecord().put("ticker", "TEST").put("currency", "RWF")
     fun start() { AppLanguage.initialize(settings); model.login("ui@example.test", "synthetic-only-password") }
     fun ready(ui: UsabilityTestDriver, onMain: (() -> Unit) -> Unit) {
