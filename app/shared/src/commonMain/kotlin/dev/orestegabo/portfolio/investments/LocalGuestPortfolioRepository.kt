@@ -9,27 +9,46 @@ import dev.orestegabo.portfolio.investments.GuestPortfolioSchema.normalizeShare
 import dev.orestegabo.portfolio.investments.GuestPortfolioSchema.validId
 import dev.orestegabo.portfolio.investments.GuestPortfolioSchema.validate
 import dev.orestegabo.portfolio.investments.GuestPortfolioSchema.validateDocument
+import kotlin.io.encoding.Base64
 import kotlin.time.Clock
 import kotlin.uuid.Uuid
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.LocalDate
+
+private const val DELETION_BATCH_SIZE = 100
+// Leave space for archive framing in addition to the manifest and Base64-encoded PDF bodies.
+private const val BACKUP_ENVELOPE_RESERVE_BYTES = 4096
+private const val MAX_LOCAL_LEDGER_ENTRIES = 5000
+private val ledgerIdPattern = Regex("[A-Za-z0-9-]{1,80}")
+
+private data class LoadedGuestWorkspace(val root: JsonRecord, val migrated: Boolean)
+
+private enum class GuestPdfKind(val documentKind: String, val collection: String, val recordKind: String) {
+    BOND("bond", "purchases", "bond"),
+    EQUITY("equity", "holdings", "share"),
+}
 
 /** Single application-scoped writer. No network, account identity, price source or sample dependency. */
 class LocalGuestPortfolioRepository(
     private val storage: GuestSnapshotStorage,
     private val now: () -> String = { Clock.System.now().toString() },
     private val newId: () -> String = { Uuid.random().toString() },
-    private val today: () -> kotlinx.datetime.LocalDate = { Today },
+    private val today: () -> LocalDate = { Today },
     private val workDispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val documentStorage: GuestDocumentStorage? = null,
 ) : GuestPortfolioRepository {
     private val mutex = Mutex()
 
     private suspend fun <T> locked(block: suspend () -> T): T =
-        withContext(workDispatcher) { mutex.withLock { block() } }
+        withContext(workDispatcher) {
+            mutex.withLock { block() }
+        }
 
     override suspend fun load(): GuestPortfolio = locked {
         val (root, migrated) = read()
@@ -58,7 +77,7 @@ class LocalGuestPortfolioRepository(
             cleanPending(root)
             erase(root)
             view(root)
-        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+        } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
             throw GuestDataDeletionException()
@@ -77,13 +96,13 @@ class LocalGuestPortfolioRepository(
         commit(root)
         while (root.rows("documents").isNotEmpty()) {
             val docs = root.rows("documents")
-            val remaining = docs.drop(100)
+            val remaining = docs.drop(DELETION_BATCH_SIZE)
             root.put("documents", JsonList(remaining))
             root.put(
                 "pendingFiles",
                 JsonList(
                     docs
-                        .take(100)
+                        .take(DELETION_BATCH_SIZE)
                         .map { it.text("localFileId") }
                         .distinct()
                         .filter { file -> remaining.none { it.text("localFileId") == file } },
@@ -118,20 +137,22 @@ class LocalGuestPortfolioRepository(
         cleanPending(root)
         val doc = root.rows("documents").singleOrNull { it.text("id") == id } ?: error("Local PDF not found.")
         root.put("documents", JsonList(root.rows("documents").filterNot { it.text("id") == id }))
-        for (key in listOf("purchases", "holdings")) root.put(
-            key,
-            JsonList(
-                root.rows(key).map { row ->
-                    row.optJSONArray("documentIds")?.let { refs ->
-                        row.put(
-                            "documentIds",
-                            JsonList((0 until refs.length()).map { refs.getString(it) }.filterNot { it == id }),
-                        )
-                    }
-                    row
-                },
-            ),
-        )
+        for (key in listOf("purchases", "holdings")) {
+            root.put(
+                key,
+                JsonList(
+                    root.rows(key).map { row ->
+                        row.optJSONArray("documentIds")?.let { refs ->
+                            row.put(
+                                "documentIds",
+                                JsonList((0 until refs.length()).map { refs.getString(it) }.filterNot { it == id }),
+                            )
+                        }
+                        row
+                    },
+                ),
+            )
+        }
         val stillReferenced = root.rows("documents").any { it.text("localFileId") == doc.text("localFileId") }
         root.put("pendingFiles", JsonList(if (stillReferenced) emptyList() else listOf(doc.text("localFileId"))))
         commit(root)
@@ -146,73 +167,35 @@ class LocalGuestPortfolioRepository(
         body: JsonRecord,
         targetId: String?,
     ): GuestPortfolio = locked {
-        require(kind in listOf("bond", "equity")) { "Unsupported guest PDF type." }
+        val type =
+            when (kind) {
+                "bond" -> GuestPdfKind.BOND
+                "equity" -> GuestPdfKind.EQUITY
+                else -> throw IllegalArgumentException("Unsupported guest PDF type.")
+            }
         validatePdfEnvelope(bytes)
         val blobs = requireNotNull(documentStorage)
         val digest = importPdfDigest(bytes)
         val (root, _) = read()
         cleanPending(root)
-        val key = if (kind == "bond") "purchases" else "holdings"
-        val normalized = if (kind == "bond") normalizeBond(body) else normalizeShare(body)
-        if (normalized.text("isin").isBlank())
+        val normalized =
+            when (type) {
+                GuestPdfKind.BOND -> normalizeBond(body)
+                GuestPdfKind.EQUITY -> normalizeShare(body)
+            }
+        if (normalized.text("isin").isBlank()) {
             throw GuestPdfReviewException("Enter the ISIN before saving an imported investment.")
+        }
         val priorCopies = root.rows("documents").filter { it.text("sha256") == digest }
         require(priorCopies.size <= 1) { "Multiple stored copies require review before importing this PDF." }
         val prior = priorCopies.singleOrNull()
         val priorId = prior?.text("id")
         if (priorId != null && (root.rows("purchases") + root.rows("holdings")).any { it.hasDocument(priorId) }) {
-            val retained = blobs.read(prior.text("localFileId"))
-            if (retained == null)
-                blobs.write(prior.text("localFileId"), bytes) // Explicit reviewed repair of a missing original only.
-            else
-                try {
-                    require(importPdfDigest(retained) == digest) { "Local PDF integrity check failed." }
-                } finally {
-                    retained.fill(0)
-                }
+            retainOriginalPdf(blobs, prior.text("localFileId"), bytes, digest)
             return@locked view(root) // Never duplicate or overwrite the linked financial event.
         }
-        val candidates = guestPdfCandidates(normalized, kind, root.rows(key))
-        if (candidates.isNotEmpty() && targetId == null)
-            throw GuestPdfReviewException("Choose the existing purchase before attaching this PDF.")
-        if (targetId != null) {
-            if (candidates.none { it.text("id") == targetId })
-                throw GuestPdfReviewException("The selected purchase does not match this PDF.")
-            val existing = root.rows(key).single { it.text("id") == targetId }
-            val moneyKeys =
-                if (kind == "bond")
-                    listOf(
-                        "faceValue",
-                        "pricePercent",
-                        "feesPaid",
-                        "accruedInterestPaid",
-                        "couponRate",
-                        "withholdingTaxRate",
-                    )
-                else listOf("shares", "pricePerShare", "grossConsideration", "totalCharges", "netAmountPayable")
-            val dateKeys = if (kind == "bond") listOf("maturityDate", "firstCouponDate") else listOf("ticker")
-            val changedTerms =
-                dateKeys.any {
-                    existing.text(it).isNotBlank() &&
-                        normalized.text(it).isNotBlank() &&
-                        existing.text(it) != normalized.text(it)
-                } || kind == "bond" && existing.optDouble("couponFrequency") != normalized.optDouble("couponFrequency")
-            if (changedTerms || moneyKeys.any { existing.optDouble(it) != normalized.optDouble(it) })
-                throw GuestPdfReviewException(
-                    "The existing figures differ. Correct the purchase before linking this PDF.",
-                )
-        }
-        val doc =
-            prior
-                ?: JsonRecord()
-                    .put("id", id("document"))
-                    .put("localFileId", newId())
-                    .put("fileName", importDisplayName(fileName).take(180))
-                    .put("mimeType", "application/pdf")
-                    .put("sha256", digest)
-                    .put("kind", kind)
-                    .put("createdAt", now())
-                    .put("updatedAt", now())
+        requireMatchingImportTarget(root, type, normalized, targetId)
+        val doc = prior ?: newDocumentRecord(fileName, type.documentKind, digest)
         validateDocument(doc)
         val fileId = doc.text("localFileId")
         // Persist intent before bytes. Interrupted, uncommitted files are deleted on the next valid load.
@@ -221,27 +204,105 @@ class LocalGuestPortfolioRepository(
             persist(root)
             blobs.write(fileId, bytes)
         } else {
-            val retained = blobs.read(fileId)
-            if (retained == null) blobs.write(fileId, bytes)
-            else
-                try {
-                    require(importPdfDigest(retained) == digest) { "Local PDF integrity check failed." }
-                } finally {
-                    retained.fill(0)
-                }
+            retainOriginalPdf(blobs, fileId, bytes, digest)
         }
         if (prior == null) root.put("documents", JsonList(root.rows("documents") + doc))
-        val old = root.rows(key).firstOrNull { it.text("id") == targetId }
-        val refs = old?.optJSONArray("documentIds")?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty()
-        // Attaching evidence must not replace existing notes, tax choices or other saved metadata.
-        val record = old?.let { JsonRecord(it.toString()) } ?: normalized
-        if (kind == "bond" && old?.text("status") == "submitted" && normalized.text("status") == "active")
-            record.put("status", "active")
-        record.put("documentIds", JsonList((refs + doc.text("id")).distinct()))
-        upsert(root, key, if (kind == "bond") "bond" else "share", record, targetId)
+        attachImportedDocument(root, type, normalized, targetId, doc.text("id"))
         root.put("pendingFiles", JsonList())
         commit(root)
         view(root)
+    }
+
+    private fun requireMatchingImportTarget(
+        root: JsonRecord,
+        type: GuestPdfKind,
+        normalized: JsonRecord,
+        targetId: String?,
+    ) {
+        val records = root.rows(type.collection)
+        val candidates = guestPdfCandidates(normalized, type.documentKind, records)
+        if (candidates.isNotEmpty() && targetId == null) {
+            throw GuestPdfReviewException("Choose the existing purchase before attaching this PDF.")
+        }
+        if (targetId == null) return
+        if (candidates.none { it.text("id") == targetId }) {
+            throw GuestPdfReviewException("The selected purchase does not match this PDF.")
+        }
+        val existing = records.single { it.text("id") == targetId }
+        val moneyKeys =
+            when (type) {
+                GuestPdfKind.BOND ->
+                    listOf(
+                        "faceValue",
+                        "pricePercent",
+                        "feesPaid",
+                        "accruedInterestPaid",
+                        "couponRate",
+                        "withholdingTaxRate",
+                    )
+                GuestPdfKind.EQUITY ->
+                    listOf("shares", "pricePerShare", "grossConsideration", "totalCharges", "netAmountPayable")
+            }
+        val textKeys = if (type == GuestPdfKind.BOND) listOf("maturityDate", "firstCouponDate") else listOf("ticker")
+        val changedTerms =
+            textKeys.any {
+                existing.text(it).isNotBlank() &&
+                    normalized.text(it).isNotBlank() &&
+                    existing.text(it) != normalized.text(it)
+            } ||
+                type == GuestPdfKind.BOND &&
+                    existing.optDouble("couponFrequency") != normalized.optDouble("couponFrequency")
+        if (changedTerms || moneyKeys.any { existing.optDouble(it) != normalized.optDouble(it) }) {
+            throw GuestPdfReviewException("The existing figures differ. Correct the purchase before linking this PDF.")
+        }
+    }
+
+    private fun newDocumentRecord(fileName: String, kind: String, digest: String): JsonRecord =
+        JsonRecord()
+            .put("id", id("document"))
+            .put("localFileId", newId())
+            .put("fileName", importDisplayName(fileName).take(180))
+            .put("mimeType", "application/pdf")
+            .put("sha256", digest)
+            .put("kind", kind)
+            .put("createdAt", now())
+            .put("updatedAt", now())
+
+    /** A reviewed re-import repairs a missing original, but never replaces bytes with a different digest. */
+    private suspend fun retainOriginalPdf(
+        blobs: GuestDocumentStorage,
+        fileId: String,
+        bytes: ByteArray,
+        digest: String,
+    ) {
+        val retained = blobs.read(fileId)
+        if (retained == null) {
+            blobs.write(fileId, bytes)
+        } else {
+            try {
+                require(importPdfDigest(retained) == digest) { "Local PDF integrity check failed." }
+            } finally {
+                retained.fill(0)
+            }
+        }
+    }
+
+    private fun attachImportedDocument(
+        root: JsonRecord,
+        type: GuestPdfKind,
+        normalized: JsonRecord,
+        targetId: String?,
+        documentId: String,
+    ) {
+        val old = root.rows(type.collection).firstOrNull { it.text("id") == targetId }
+        val refs = old?.optJSONArray("documentIds")?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty()
+        // Attaching evidence must not replace existing notes, tax choices or other saved metadata.
+        val record = old?.let { JsonRecord(it.toString()) } ?: normalized
+        if (type == GuestPdfKind.BOND && old?.text("status") == "submitted" && normalized.text("status") == "active") {
+            record.put("status", "active")
+        }
+        record.put("documentIds", JsonList((refs + documentId).distinct()))
+        upsert(root, type.collection, type.recordKind, record, targetId)
     }
 
     private suspend fun commit(root: JsonRecord) {
@@ -255,7 +316,7 @@ class LocalGuestPortfolioRepository(
         val pending = root.getJSONArray("pendingFiles")
         if (pending.length() == 0) return
         val blobs = requireNotNull(documentStorage) { "Local PDF storage is unavailable." }
-        kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+        withContext(NonCancellable) {
             for (i in 0 until pending.length()) blobs.delete(pending.getString(i))
             root.put("pendingFiles", JsonList())
             persist(root)
@@ -318,7 +379,7 @@ class LocalGuestPortfolioRepository(
     override suspend fun saveLedgerEntry(entry: JsonRecord) = update { root ->
         val prior = root.getJSONObject("metadata").rows("cashLedger")
         val id = entry.text("id")
-        require(id.matches(Regex("[A-Za-z0-9-]{1,80}"))) { "Invalid transaction identity." }
+        require(id.matches(ledgerIdPattern)) { "Invalid transaction identity." }
         val normalized =
             validateLedgerEntry(entry, root.rows("holdings"), prior.filterNot { it.text("id") == id }, today())
                 .put("id", id)
@@ -334,7 +395,7 @@ class LocalGuestPortfolioRepository(
                 "This transaction identity is already in use."
             }
         } else {
-            require(prior.size < 5000) { "Local transaction storage is full." }
+            require(prior.size < MAX_LOCAL_LEDGER_ENTRIES) { "Local transaction storage is full." }
             root.getJSONObject("metadata").let {
                 root.put("metadata", JsonRecord(it.toString()).put("cashLedger", JsonList(prior + normalized)))
             }
@@ -354,126 +415,74 @@ class LocalGuestPortfolioRepository(
     override suspend fun exportBackup(): ByteArray = locked {
         val (root, _) = read()
         cleanPending(root)
+        GuestBackupArchive.encode(root, backupFiles(root))
+    }
+
+    private suspend fun backupFiles(root: JsonRecord): List<JsonRecord> {
         val docs = root.rows("documents")
-        require(docs.size <= 100) { "A backup supports up to 100 PDFs." }
+        require(docs.size <= MAX_GUEST_BACKUP_FILES) { "A backup supports up to 100 PDFs." }
         var total = root.toString().encodeToByteArray().size
-        val files =
-            docs
-                .distinctBy { it.text("localFileId") }
-                .map { doc ->
-                    val bytes =
-                        requireNotNull(documentStorage?.read(doc.text("localFileId"))) {
-                            "A saved PDF is missing. Repair it before creating a backup."
-                        }
-                    try {
-                        validatePdfEnvelope(bytes)
-                        require(importPdfDigest(bytes) == doc.text("sha256"))
-                        total += ((bytes.size + 2) / 3) * 4
-                        require(total < BACKUP_MAX_BYTES - 4096) { "The backup exceeds the 48 MB limit." }
-                        JsonRecord()
-                            .put("fileId", doc.text("localFileId"))
-                            .put("content", kotlin.io.encoding.Base64.encode(bytes))
-                    } finally {
-                        bytes.fill(0)
+        return docs
+            .distinctBy { it.text("localFileId") }
+            .map { doc ->
+                val bytes =
+                    requireNotNull(documentStorage?.read(doc.text("localFileId"))) {
+                        "A saved PDF is missing. Repair it before creating a backup."
                     }
+                try {
+                    validatePdfEnvelope(bytes)
+                    require(importPdfDigest(bytes) == doc.text("sha256"))
+                    // Base64 emits four characters per three input bytes, including final padding.
+                    total += ((bytes.size + 2) / 3) * 4
+                    require(total < BACKUP_MAX_BYTES - BACKUP_ENVELOPE_RESERVE_BYTES) {
+                        "The backup exceeds the 48 MB limit."
+                    }
+                    JsonRecord().put("fileId", doc.text("localFileId")).put("content", Base64.encode(bytes))
+                } finally {
+                    bytes.fill(0)
                 }
-        JsonRecord()
-            .put("format", "StructGuestBackup")
-            .put("version", 1)
-            .put("workspace", root)
-            .put("files", JsonList(files))
-            .toString()
-            .encodeToByteArray()
+            }
     }
 
     override suspend fun restoreBackup(bytes: ByteArray): GuestPortfolio = locked {
-        require(bytes.size in 1..BACKUP_MAX_BYTES)
-        val archive = JsonRecord(bytes.decodeToString(throwOnInvalidSequence = true))
-        require(archive.text("format") == "StructGuestBackup" && archive.optInt("version") == 1) {
-            "Unsupported backup version."
+        val archive = GuestBackupArchive.read(bytes, today)
+        archive.withDecodedFiles { decoded ->
+            restoreFiles(archive, decoded)
         }
-        val restored = archive.getJSONObject("workspace")
-        require(
-            restored.text("workspace") == WORKSPACE &&
-                restored.optInt("schemaVersion") == SCHEMA &&
-                restored.rows("pendingFiles").isEmpty(),
-        ) {
-            "Unsupported backup workspace."
-        }
-        require(
-            restored.getJSONArray("pendingFiles").length() == 0 &&
-                !restored.getJSONObject("metadata").optBoolean("deletionRequested"),
-        )
-        require(restored.toString().encodeToByteArray().size <= GUEST_STORE_MAX_BYTES) {
-            "Backup workspace is too large."
-        }
-        validate(restored)
-        val ledger = restored.getJSONObject("metadata").rows("cashLedger")
-        val checkedLedger = mutableListOf<JsonRecord>()
-        ledger.forEach { entry ->
-            checkedLedger +=
-                validateLedgerEntry(entry, restored.rows("holdings"), checkedLedger, today())
-                    .put("id", entry.text("id"))
-                    .put("createdAt", entry.text("createdAt"))
-        }
-        restored.put(
-            "metadata",
-            JsonRecord(restored.getJSONObject("metadata").toString()).put("cashLedger", JsonList(checkedLedger)),
-        )
-        val docs = restored.rows("documents")
-        val files = archive.rows("files")
-        require(docs.size <= 100 && files.size <= 100 && files.size == archive.getJSONArray("files").length())
-        require(
-            files.map { it.text("fileId") }.distinct().size == files.size &&
-                docs.map { it.text("localFileId") }.toSet() == files.map { it.text("fileId") }.toSet(),
-        )
-        val decoded = mutableMapOf<String, ByteArray>()
+    }
+
+    /** Stage new files under fresh names before replacing the manifest; old names become cleanup intent. */
+    private suspend fun restoreFiles(archive: GuestBackupArchive, decoded: Map<String, ByteArray>): GuestPortfolio {
+        val restored = archive.workspace
+        val (current, _) = read()
+        cleanPending(current)
+        val oldFiles = current.rows("documents").map { it.text("localFileId") }.distinct()
+        require(oldFiles.size <= MAX_GUEST_BACKUP_FILES) { "Restore this backup into an empty guest workspace." }
+        val staged = archive.fileIds.associateWith { Uuid.random().toString() }
+        current.put("pendingFiles", JsonList(staged.values.toList()))
+        persist(current)
         try {
-            files.forEach { file ->
-                val content = kotlin.io.encoding.Base64.decode(file.text("content"))
-                decoded[file.text("fileId")] = content
-                validatePdfEnvelope(content)
-                require(
-                    docs
-                        .filter { it.text("localFileId") == file.text("fileId") }
-                        .all { it.text("sha256") == importPdfDigest(content) },
-                ) {
-                    "Backup PDF integrity check failed."
-                }
+            for ((original, target) in staged) {
+                requireNotNull(documentStorage).write(target, decoded.getValue(original))
             }
-            val (current, _) = read()
-            cleanPending(current)
-            val oldFiles = current.rows("documents").map { it.text("localFileId") }.distinct()
-            require(oldFiles.size <= 100) { "Restore this backup into an empty guest workspace." }
-            val staged = files.associate { it.text("fileId") to Uuid.random().toString() }
-            current.put("pendingFiles", JsonList(staged.values.toList()))
-            persist(current)
-            try {
-                staged.forEach { (original, target) ->
-                    requireNotNull(documentStorage).write(target, decoded.getValue(original))
-                }
-                restored.put(
-                    "documents",
-                    JsonList(
-                        docs.map {
-                            JsonRecord(it.toString()).put("localFileId", staged.getValue(it.text("localFileId")))
-                        },
-                    ),
-                )
-                restored.put("pendingFiles", JsonList(oldFiles)).put("revision", current.getInt("revision") + 1)
-                validate(restored)
-                persist(restored)
-            } catch (failure: Throwable) {
-                runCatching { cleanPending(current) }
-                throw failure
-            }
-            runCatching {
-                cleanPending(restored)
-            } // A successful restore stays successful if old-file cleanup needs a later retry.
-            view(restored)
-        } finally {
-            decoded.values.forEach { it.fill(0) }
+            restored.put(
+                "documents",
+                JsonList(
+                    archive.documents.map {
+                        JsonRecord(it.toString()).put("localFileId", staged.getValue(it.text("localFileId")))
+                    },
+                ),
+            )
+            restored.put("pendingFiles", JsonList(oldFiles)).put("revision", current.getInt("revision") + 1)
+            validate(restored)
+            persist(restored)
+        } catch (failure: Throwable) {
+            runCatching { cleanPending(current) }
+            throw failure
         }
+        // A successful restore stays successful if old-file cleanup needs a later retry.
+        runCatching { cleanPending(restored) }
+        return view(restored)
     }
 
     private fun id(kind: String) = "guest:$kind:${newId()}".also { require(validId(it, kind)) }
@@ -501,8 +510,8 @@ class LocalGuestPortfolioRepository(
             .put("documents", JsonList())
             .put("pendingFiles", JsonList())
 
-    private suspend fun read(): Pair<JsonRecord, Boolean> {
-        val bytes = storage.read() ?: return empty() to false
+    private suspend fun read(): LoadedGuestWorkspace {
+        val bytes = storage.read() ?: return LoadedGuestWorkspace(empty(), migrated = false)
         try {
             require(bytes.size in 1..GUEST_STORE_MAX_BYTES) { "Invalid guest storage size." }
             val root = JsonRecord(bytes.decodeToString(throwOnInvalidSequence = true))
@@ -524,13 +533,13 @@ class LocalGuestPortfolioRepository(
                 try {
                     cleanPending(root)
                     erase(root)
-                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (_: Exception) {
                     throw GuestDataDeletionException()
                 }
             }
-            return root to (version != SCHEMA.toDouble())
+            return LoadedGuestWorkspace(root, migrated = version != SCHEMA.toDouble())
         } finally {
             bytes.fill(0)
         }
@@ -562,7 +571,9 @@ class LocalGuestPortfolioRepository(
         val rows = root.rows(key)
         require(
             existingId == null ||
-                root.getJSONObject("metadata").rows("cashLedger").none { it.text("holdingId") == existingId },
+                root.getJSONObject("metadata").rows("cashLedger").none {
+                    it.text("holdingId") == existingId
+                },
         ) {
             "Remove linked transactions before editing this purchase."
         }
