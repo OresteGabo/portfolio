@@ -43,6 +43,7 @@ class SecureSessionTest {
         var locks = 0
         var reads = 0
         var saves = 0
+        var rejectSave = false
         var readDelay = 0L
         override var authenticating = false
 
@@ -58,6 +59,7 @@ class SecureSessionTest {
 
         override suspend fun save(origin: String, value: String): Boolean {
             saves++
+            if (rejectSave) return false
             this.value = value
             unlocked = true
             return true
@@ -437,6 +439,65 @@ class SecureSessionTest {
                 scenario.store.clear()
                 Dispatchers.resetMain()
             }
+        }
+    }
+
+    @Test
+    fun failedStartupDocumentsDoNotHideTheAuthorizedPortfolio() = runTest {
+        val scenario =
+            Scenario().also(::seed).apply {
+                failures["/api/bonds/documents"] = HttpStatusCode.ServiceUnavailable
+            }
+        val model = model(scenario)
+        try {
+            advanceUntilIdle()
+            model.unlock()
+            advanceUntilIdle()
+
+            assertFalse(model.locked)
+            assertNotNull(model.user)
+            assertTrue(model.portfolioReady)
+            assertNull(model.portfolioSyncError)
+            assertEquals("Documents could not be loaded. Try again.", model.documentsSyncError)
+            assertFalse(model.documentsLoading)
+            assertNull(model.error)
+        } finally {
+            scenario.store.clear()
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun optionalStartupFailuresDoNotBecomePortfolioOrDocumentFailures() = runTest {
+        val scenario =
+            Scenario().also(::seed).apply {
+                for (path in
+                    listOf(
+                        "/api/bonds/coupon-terms",
+                        "/api/bonds/rse/market",
+                        "/api/bonds/statement-items",
+                        "/api/bonds/notifications",
+                    )) {
+                    failures[path] = HttpStatusCode.ServiceUnavailable
+                }
+            }
+        val model = model(scenario)
+        try {
+            advanceUntilIdle()
+            model.unlock()
+            advanceUntilIdle()
+
+            assertFalse(model.locked)
+            assertNotNull(model.user)
+            assertTrue(model.portfolioReady)
+            assertNull(model.portfolioSyncError)
+            assertNull(model.documentsSyncError)
+            assertFalse(model.portfolioSyncing)
+            assertFalse(model.documentsLoading)
+            assertNull(model.error)
+        } finally {
+            scenario.store.clear()
+            Dispatchers.resetMain()
         }
     }
 
@@ -1430,6 +1491,118 @@ class SecureSessionTest {
             model.unlock()
             advanceUntilIdle()
             assertEquals(1, scenario.vault.saves)
+        } finally {
+            scenario.store.clear()
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun cachedFirstFrameRestoresItsCompleteReadModelBeforeServerVerification() = runTest {
+        val scenario =
+            Scenario().also(::seed).apply {
+                vault.cacheEnabled = true
+                vault.unlocked = true
+                requestDelay = { 120_000 }
+            }
+        val snapshot =
+            PortfolioSnapshot(
+                purchases = listOf(JsonRecord().put("id", "cached-bond")),
+                holdings = listOf(JsonRecord().put("id", "cached-share")),
+                documents = listOf(JsonRecord().put("id", "cached-document")),
+                recentPurchaseIds = setOf("cached-bond"),
+                recentHoldingIds = setOf("cached-share"),
+                monthlyInvestmentTotals =
+                    listOf(
+                        JsonRecord().put("month", "2026-11").put("confirmed", 1234).put("pending", 0),
+                    ),
+                shareOrders = listOf(JsonRecord().put("id", "cached-order").put("status", "pending")),
+                couponReferences = listOf(JsonRecord().put("id", "cached-terms")),
+            )
+        val ledger = listOf(JsonRecord().put("id", "cached-ledger").put("amount", 42.25))
+        val receipts = listOf(JsonRecord().put("id", "cached-receipt").put("received", true))
+        val quotes =
+            JsonRecord()
+                .put("source", JsonRecord().put("publishedAt", "2000-01-01"))
+                .put("quotes", listOf(JsonRecord().put("ticker", "BOK").put("closing", 720)))
+        val savedAt =
+            AccountPortfolioCache(scenario.vault, StandardTestDispatcher(testScheduler))
+                .write(
+                    origin,
+                    JsonRecord().put("id", "saved").put("email", "saved@example.test"),
+                    snapshot,
+                    historyComplete = false,
+                    ledger = ledger,
+                    ledgerAvailable = true,
+                    receipts = receipts,
+                    couponTrackingAvailable = true,
+                    quotes = quotes,
+                )
+        assertNotNull(savedAt)
+        val originalCache = requireNotNull(scenario.vault.cached).copyOf()
+        scenario.vault.lock()
+        val model = model(scenario)
+        try {
+            advanceUntilIdle()
+            model.unlock()
+            runCurrent()
+            assertFalse(model.locked)
+            assertTrue(model.viewingSavedPortfolio)
+            assertTrue(model.verifyingSession)
+            assertTrue(model.portfolioReady)
+            assertFalse(model.canEditInvestments)
+            assertEquals(savedAt, model.savedPortfolioAt)
+            assertEquals(listOf("cached-bond"), model.purchases.map { it.text("id") })
+            assertEquals(listOf("cached-share"), model.holdings.map { it.text("id") })
+            assertEquals(listOf("cached-document"), model.documents.map { it.text("id") })
+            assertEquals(setOf("cached-bond"), model.portfolio.recentPurchaseIds)
+            assertEquals(setOf("cached-share"), model.portfolio.recentHoldingIds)
+            assertEquals(1234.0, model.portfolio.monthlyInvestmentTotals?.single()?.getDouble("confirmed"))
+            assertEquals(listOf("cached-order"), model.shareOrders.map { it.text("id") })
+            assertEquals(listOf("cached-terms"), model.sharedCouponTerms.map { it.text("id") })
+            assertEquals(listOf("cached-ledger"), model.ledgerEntries.map { it.text("id") })
+            assertEquals(listOf("cached-receipt"), model.couponReceipts.map { it.text("id") })
+            assertTrue(model.ledgerAvailable)
+            assertTrue(model.couponTrackingAvailable)
+            assertFalse(model.historyComplete)
+            assertEquals(720.0, model.quotes?.rows("quotes")?.single()?.getDouble("closing"))
+            assertTrue(model.quoteRefreshFailed)
+            assertEquals(listOf("/api/bonds/auth/session"), scenario.paths)
+            assertContentEquals(originalCache, scenario.vault.cached)
+        } finally {
+            scenario.store.clear()
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun failedLegacyAccountBindingSaveDoesNotClaimOrPersistABoundPortfolio() = runTest {
+        val scenario =
+            Scenario().also(::seed).apply {
+                vault.cacheEnabled = true
+                vault.rejectSave = true
+                vault.value = JsonRecord(requireNotNull(vault.value)).put("accountId", null).toString()
+            }
+        val model = model(scenario)
+        try {
+            advanceUntilIdle()
+            model.unlock()
+            advanceUntilIdle()
+            assertFalse(model.locked)
+            assertTrue(model.portfolioReady)
+            assertFalse(model.viewingSavedPortfolio)
+            assertEquals("saved", model.user?.text("id"))
+            assertEquals("", JsonRecord(requireNotNull(scenario.vault.value)).text("accountId"))
+            assertEquals(1, scenario.vault.saves)
+            assertNull(scenario.vault.cached)
+            model.lock()
+            model.unlock()
+            advanceUntilIdle()
+            assertFalse(model.locked)
+            assertTrue(model.portfolioReady)
+            assertEquals(2, scenario.vault.saves)
+            assertNull(scenario.vault.cached)
+            assertNull(model.error)
         } finally {
             scenario.store.clear()
             Dispatchers.resetMain()

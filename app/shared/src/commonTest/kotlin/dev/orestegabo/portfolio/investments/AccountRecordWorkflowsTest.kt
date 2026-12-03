@@ -211,6 +211,151 @@ class AccountRecordWorkflowsTest {
     }
 
     @Test
+    fun bondCreateUpdateAndDeleteCompleteAfterTheWriteButBeforePortfolioRefresh() = runTest {
+        withModel { scenario, model ->
+            val purchase = JsonRecord().put("faceValue", 123456).put("notes", "Synthetic purchase")
+            val original = purchase.toString()
+            for ((id, method) in listOf(null to "POST", "purchase-one" to "PUT")) {
+                scenario.events.clear()
+                scenario.bodies.clear()
+                model.savePurchase(purchase, id) { scenario.events += "completed" }
+                advanceUntilIdle()
+                val path = "/api/bonds/purchases" + (id?.let { "/$it" } ?: "")
+                assertEquals(listOf("$method $path", "completed"), scenario.events.take(2))
+                assertTrue(scenario.events.drop(2).contains("GET /api/bonds/purchases"))
+                assertEquals(original, scenario.bodies.single().toString())
+                assertEquals(original, purchase.toString())
+                assertNull(model.error)
+            }
+            scenario.events.clear()
+            scenario.bodies.clear()
+            model.deletePurchase("purchase-one") { scenario.events += "completed" }
+            advanceUntilIdle()
+            assertEquals(listOf("DELETE /api/bonds/purchases/purchase-one", "completed"), scenario.events.take(2))
+            assertTrue(scenario.events.drop(2).contains("GET /api/bonds/purchases"))
+            assertTrue(scenario.bodies.isEmpty())
+            assertNull(model.error)
+        }
+    }
+
+    @Test
+    fun shareConfirmationReloadsOrdersBeforeCompletionAndKeepsTheOriginalPurchase() = runTest {
+        withModel { scenario, model ->
+            val purchase =
+                JsonRecord()
+                    .put("ticker", "TEST")
+                    .put("shares", 100)
+                    .put("pendingOrderId", "order-one")
+                    .put("pendingOrderVersion", 7)
+            val original = purchase.toString()
+            model.saveEquity(purchase, "unused-edit-id") {
+                assertTrue(model.shareOrdersAvailable)
+                assertEquals("order-before", model.shareOrders.single().text("id"))
+                scenario.events += "completed"
+            }
+            advanceUntilIdle()
+            assertEquals(
+                listOf(
+                    "POST /api/bonds/share-orders/order-one/confirm",
+                    "GET /api/bonds/share-orders",
+                    "completed",
+                ),
+                scenario.events.take(3),
+            )
+            assertTrue(scenario.events.drop(3).contains("GET /api/bonds/purchases"))
+            val body = scenario.bodies.single()
+            assertTrue(body.optBoolean("confirmed"))
+            assertEquals(7, body.optInt("version"))
+            assertEquals(original, body.getJSONObject("purchase").toString())
+            assertEquals(original, purchase.toString())
+            assertNull(model.error)
+        }
+    }
+
+    @Test
+    fun ordinaryAccountSharesKeepTheirExistingCreateOnlyIdContract() = runTest {
+        withModel { scenario, model ->
+            // Characterization: the account branch has always ignored this overload's optional edit ID.
+            // Guest edits use it, so changing account behavior requires a separate API/workflow decision.
+            val purchase = JsonRecord().put("ticker", "TEST").put("shares", 100)
+            model.saveEquity(purchase, "existing-holding") { scenario.events += "completed" }
+            advanceUntilIdle()
+            assertEquals(listOf("POST /api/bonds/equities", "completed"), scenario.events.take(2))
+            assertTrue(scenario.events.drop(2).contains("GET /api/bonds/purchases"))
+            assertEquals(purchase.toString(), scenario.bodies.single().toString())
+            assertNull(model.error)
+        }
+    }
+
+    @Test
+    fun manualConfirmationAdmissionPrecedesItsExactWireMutation() = runTest {
+        withModel { scenario, model ->
+            val pending = JsonRecord().put("id", "pending-one").put("issuanceDocumentId", "issuance-one")
+            var completed = false
+            model.confirmPendingPurchase(pending) { completed = true }
+            advanceUntilIdle()
+            assertFalse(completed)
+            assertTrue(scenario.events.isEmpty())
+            assertNotNull(model.error)
+
+            pending.put("canConfirmWithoutPdf", true)
+            model.confirmPendingPurchase(pending) { scenario.events += "completed" }
+            advanceUntilIdle()
+            assertEquals(
+                listOf("POST /api/bonds/purchases/pending-one/confirm", "completed"),
+                scenario.events.take(2),
+            )
+            assertEquals(
+                JsonRecord().put("confirmed", true).put("issuanceDocumentId", "issuance-one").toString(),
+                scenario.bodies.single().toString(),
+            )
+            assertTrue(scenario.events.drop(2).contains("GET /api/bonds/purchases"))
+            assertNull(model.error)
+        }
+    }
+
+    @Test
+    fun failedInvestmentWriteNeverCompletesOrRefreshes() = runTest {
+        withModel { scenario, model ->
+            scenario.failures["POST /api/bonds/purchases"] = HttpStatusCode.Conflict
+            var completed = false
+            model.savePurchase(JsonRecord(), null) { completed = true }
+            advanceUntilIdle()
+            assertFalse(completed)
+            assertEquals(listOf("POST /api/bonds/purchases"), scenario.events)
+            assertNotNull(model.error)
+            assertNull(model.message)
+        }
+    }
+
+    @Test
+    fun completionFailureStopsRefreshEvenAfterACompletedWrite() = runTest {
+        withModel { scenario, model ->
+            model.savePurchase(JsonRecord(), null) {
+                scenario.events += "completed"
+                error("Synthetic callback failure")
+            }
+            advanceUntilIdle()
+            assertEquals(listOf("POST /api/bonds/purchases", "completed"), scenario.events)
+            assertNotNull(model.error)
+            assertNull(model.message)
+        }
+    }
+
+    @Test
+    fun refreshFailureAfterAnInvestmentWriteDoesNotEraseItsCompletedFeedback() = runTest {
+        withModel { scenario, model ->
+            scenario.failures["GET /api/bonds/purchases"] = HttpStatusCode.ServiceUnavailable
+            model.savePurchase(JsonRecord(), null) { scenario.events += "completed" }
+            advanceUntilIdle()
+            assertEquals(listOf("POST /api/bonds/purchases", "completed"), scenario.events.take(2))
+            assertTrue(scenario.events.drop(2).contains("GET /api/bonds/purchases"))
+            assertEquals("Purchase saved to your portfolio.", model.message)
+            assertNotNull(model.error)
+        }
+    }
+
+    @Test
     fun statementResolvePublishesReviewThenReloadsItemsBeforeCompletion() = runTest {
         withModel { scenario, model ->
             model.showStatementRecordReview(scenario.statement)

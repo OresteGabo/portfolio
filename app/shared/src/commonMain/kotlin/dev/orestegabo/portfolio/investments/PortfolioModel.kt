@@ -885,6 +885,13 @@ class PortfolioModel(
 
     private suspend fun reloadShareOrders() = pendingShareOrders.reload()
 
+    private val investmentWrites =
+        PortfolioInvestmentWrites(
+            currentApi = { api },
+            reloadShareOrders = ::reloadShareOrders,
+            refreshAfterWrite = ::refreshAfterWrite,
+        )
+
     fun saveShareOrder(id: String, order: JsonRecord, completed: () -> Unit) = action {
         require(user != null && !isGuest) { "Sign in to save a pending share order." }
         pendingShareOrders.save(id, order, completed)
@@ -893,9 +900,7 @@ class PortfolioModel(
 
     internal fun linkExistingSharePurchase(order: JsonRecord, purchase: JsonRecord, completed: () -> Unit) = action {
         require(user != null && !isGuest) { "Sign in to link a pending share purchase." }
-        linkImportedSharePurchase(api, order, purchase)
-        completed()
-        refreshAfterWrite("Pending purchase linked to the imported contract. Counted once.")
+        investmentWrites.linkImportedShare(order, purchase, completed)
     }
 
     fun cancelShareOrder(order: JsonRecord, completed: () -> Unit) = action {
@@ -933,15 +938,15 @@ class PortfolioModel(
         education = JsonList(assets("education.json").decodeToString()).objects()
     }
 
-    fun action(block: suspend () -> Unit) = runAction(false, block = block)
+    fun action(block: suspend () -> Unit) = runAction(AccountActionPolicy.ORDINARY, block = block)
 
     private fun runAction(
-        allowLocked: Boolean,
+        policy: AccountActionPolicy,
         failureMessage: String = GENERAL_ERROR_MESSAGE,
         block: suspend () -> Unit,
     ) {
-        if (isGuest || busy || (locked && !allowLocked)) return
-        if (viewingSavedPortfolio && !allowLocked) {
+        if (isGuest || busy || (locked && policy == AccountActionPolicy.ORDINARY)) return
+        if (viewingSavedPortfolio && policy == AccountActionPolicy.ORDINARY) {
             message = SAVED_PORTFOLIO_READ_ONLY
             return
         }
@@ -1075,7 +1080,7 @@ class PortfolioModel(
             busy = false
             verifyingSession = false
         }
-        runAction(allowLocked = true) {
+        runAction(AccountActionPolicy.SESSION_CONTROL) {
             vault?.delete(origin)
             secureSignInEnabled = false
             locked = false
@@ -1088,7 +1093,7 @@ class PortfolioModel(
     }
 
     fun disableSecureSignIn() =
-        runAction(allowLocked = true) {
+        runAction(AccountActionPolicy.SESSION_CONTROL) {
             vault?.delete(origin)
             secureSignInEnabled = false
             message = "Saved sign-in removed from this device."
@@ -1143,7 +1148,8 @@ class PortfolioModel(
     }
 
     fun startAccountSession() {
-        if (!isGuest && !locked && user == null && !busy) runAction(true, CONNECTION_ERROR_MESSAGE) { checkSession() }
+        if (!isGuest && !locked && user == null && !busy)
+            runAction(AccountActionPolicy.SESSION_CONTROL, CONNECTION_ERROR_MESSAGE) { checkSession() }
     }
 
     private suspend fun saveSignIn(email: String, password: String): Boolean {
@@ -1188,7 +1194,7 @@ class PortfolioModel(
         // One automatic prompt per app visit. Cancellation leaves a manual retry available.
         automaticUnlockPending = false
         automaticUnlockAttempted = true
-        runAction(allowLocked = true) {
+        runAction(AccountActionPolicy.SESSION_CONTROL) {
             val revision = generation
             val storage = requireNotNull(vault)
             unlockToUi = UnlockPerformance.begin("unlock_to_first_frame")
@@ -1212,60 +1218,26 @@ class PortfolioModel(
         if (!privateDataAvailable)
             accountCache.read(origin, saved)?.let { cached ->
                 if (revision != generation || isGuest) return
-                user = cached.user
-                loadInvestmentTarget()
-                marketData.restoreSavedQuotes(cached.quotes)
-                pendingShareOrders.restoreCached(cached.snapshot.shareOrders)
-                sharedCouponTerms = cached.snapshot.couponReferences
-                accountPortfolio = cached.snapshot
-                cashLedger.restoreCached(cached.ledger, cached.ledgerAvailable)
-                couponReceipts = cached.receipts
-                couponTrackingAvailable = cached.couponTrackingAvailable
-                historyComplete = cached.historyComplete
-                privateDataAvailable = true
-                savedPortfolioAt = cached.savedAt
-                viewingSavedPortfolio = true
-                offlineSession = true
-                locked = false
+                restoreSavedAccountPortfolio(cached)
             }
         val verified =
             try {
-                withTimeoutOrNull(8_000) { verifyRememberedAccount(api, saved) }
-                    ?: throw IllegalStateException(CONNECTION_ERROR_MESSAGE)
+                withTimeoutOrNull(REMEMBERED_ACCOUNT_VERIFICATION_TIMEOUT_MILLIS) {
+                    verifyRememberedAccount(api, saved)
+                } ?: throw IllegalStateException(CONNECTION_ERROR_MESSAGE)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
                 if (revision != generation || isGuest) return
-                if (
-                    failure is RememberedAccountMismatch ||
-                        failure is ApiException && failure.status in listOf(401, 403)
-                ) {
-                    try {
-                        storage.delete(origin)
-                    } finally {
-                        secureSignInEnabled = false
-                        locked = false
-                        api.clearSession()
-                        clearPrivateData()
-                    }
-                    throw ApiException(401, "Your saved sign-in no longer works. Sign in with your password.")
-                }
-                if (viewingSavedPortfolio && privateDataAvailable) return
-                throw IllegalStateException(OFFLINE_FIRST_SYNC_MESSAGE)
+                handleRememberedVerificationFailure(storage, failure)
+                return
             }
         if (revision != generation || isGuest) return
         if (!foreground && backgroundGraceExpired()) {
             lock()
             return
         }
-        // Old vault records gain only the verified account ID. Financial bytes stay in native protected storage.
-        if (verified.renewed || storage is ProtectedAccountPortfolio && saved.text("accountId").isBlank()) {
-            val rotated =
-                JsonRecord(saved.toString())
-                    .put("accountId", verified.user.text("id"))
-                    .put("session", api.sessionSnapshot())
-            if (storage.save(origin, rotated.toString())) cacheAccountId = verified.user.text("id")
-        } else cacheAccountId = verified.user.text("id")
+        updateRememberedAccountBinding(storage, saved, verified)
         if (revision != generation || isGuest) return
         user = verified.user
         loadInvestmentTarget()
@@ -1273,6 +1245,57 @@ class PortfolioModel(
         locked = false
         startPortfolioSync()
         if (!foreground) scheduleBackgroundLock()
+    }
+
+    /** Publish the protected read model before verification, retaining its read-only/offline boundary. */
+    private fun restoreSavedAccountPortfolio(cached: SavedAccountPortfolio) {
+        user = cached.user
+        loadInvestmentTarget()
+        marketData.restoreSavedQuotes(cached.quotes)
+        pendingShareOrders.restoreCached(cached.snapshot.shareOrders)
+        sharedCouponTerms = cached.snapshot.couponReferences
+        accountPortfolio = cached.snapshot
+        cashLedger.restoreCached(cached.ledger, cached.ledgerAvailable)
+        couponReceipts = cached.receipts
+        couponTrackingAvailable = cached.couponTrackingAvailable
+        historyComplete = cached.historyComplete
+        privateDataAvailable = true
+        savedPortfolioAt = cached.savedAt
+        viewingSavedPortfolio = true
+        offlineSession = true
+        locked = false
+    }
+
+    /** Transport failure may leave a cached view usable; rejected authorization always removes it. */
+    private suspend fun handleRememberedVerificationFailure(storage: SecureSignIn, failure: Exception) {
+        if (failure is RememberedAccountMismatch || failure is ApiException && failure.status in listOf(401, 403)) {
+            try {
+                storage.delete(origin)
+            } finally {
+                secureSignInEnabled = false
+                locked = false
+                api.clearSession()
+                clearPrivateData()
+            }
+            throw ApiException(401, "Your saved sign-in no longer works. Sign in with your password.")
+        }
+        if (viewingSavedPortfolio && privateDataAvailable) return
+        throw IllegalStateException(OFFLINE_FIRST_SYNC_MESSAGE)
+    }
+
+    /** Old vault records gain only verified identity/session data; financial bytes stay separately protected. */
+    private suspend fun updateRememberedAccountBinding(
+        storage: SecureSignIn,
+        saved: JsonRecord,
+        verified: VerifiedRememberedAccount,
+    ) {
+        if (verified.renewed || storage is ProtectedAccountPortfolio && saved.text("accountId").isBlank()) {
+            val rotated =
+                JsonRecord(saved.toString())
+                    .put("accountId", verified.user.text("id"))
+                    .put("session", api.sessionSnapshot())
+            if (storage.save(origin, rotated.toString())) cacheAccountId = verified.user.text("id")
+        } else cacheAccountId = verified.user.text("id")
     }
 
     private suspend fun persistAccountPortfolio() {
@@ -1421,7 +1444,7 @@ class PortfolioModel(
         }
         if (locked || user == null) return
         if (offlineSession) {
-            runAction(allowLocked = true) {
+            runAction(AccountActionPolicy.SESSION_CONTROL) {
                 val raw = vault?.readUnlocked(origin)
                 if (raw == null) {
                     lock()
@@ -1449,29 +1472,20 @@ class PortfolioModel(
         documentsLoading = true
         documentsSyncError = null
         startupSyncJob = viewModelScope.launch {
-            suspend fun section(failureMessage: String, block: suspend () -> Unit) {
+            suspend fun section(source: StartupSyncSection, block: suspend () -> Unit) {
                 try {
                     block()
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (failure: Exception) {
                     if (!currentSync()) return
-                    if (failure is ApiException && failure.status == 401) {
-                        // A local biometric result is never accepted as server authorization.
-                        discardOfflinePortfolio()
-                        api.clearSession()
-                        lock()
-                        if (!secureSignInEnabled) clearPrivateData()
-                    } else if (failureMessage == "documents")
-                        documentsSyncError = "Documents could not be loaded. Try again."
-                    else if (failureMessage == "portfolio")
-                        portfolioSyncError = "Investments could not be loaded. Check your connection and try again."
+                    handleStartupSyncFailure(source, failure)
                 }
             }
             try {
                 supervisorScope {
                     launch {
-                        section("portfolio") {
+                        section(StartupSyncSection.PORTFOLIO) {
                             UnlockPerformance.measure("portfolio_snapshot") {
                                 portfolioSyncMutex.withLock {
                                     loadPrivateSnapshot(force = false, deferSupplementary = true)
@@ -1481,7 +1495,7 @@ class PortfolioModel(
                         if (currentSync()) portfolioSyncing = false
                     }
                     launch {
-                        section("documents") {
+                        section(StartupSyncSection.DOCUMENTS) {
                             val rows = api.request("/api/bonds/documents").rows("documents")
                             if (currentSync()) {
                                 portfolio = portfolio.copy(documents = rows)
@@ -1490,10 +1504,10 @@ class PortfolioModel(
                         }
                         if (currentSync()) documentsLoading = false
                     }
-                    launch { section("coupon-terms") { refreshSharedCouponTerms() } }
-                    launch { section("market") { marketData.prefetch() } }
-                    launch { section("statements") { loadStatementItems() } }
-                    launch { section("notifications") { fetchNotifications() } }
+                    launch { section(StartupSyncSection.OPTIONAL) { refreshSharedCouponTerms() } }
+                    launch { section(StartupSyncSection.OPTIONAL) { marketData.prefetch() } }
+                    launch { section(StartupSyncSection.OPTIONAL) { loadStatementItems() } }
+                    launch { section(StartupSyncSection.OPTIONAL) { fetchNotifications() } }
                 }
             } finally {
                 if (currentSync()) {
@@ -1502,6 +1516,23 @@ class PortfolioModel(
                     if (portfolioSyncError == null) persistAccountPortfolio()
                 }
             }
+        }
+    }
+
+    private suspend fun handleStartupSyncFailure(source: StartupSyncSection, failure: Exception) {
+        if (failure is ApiException && failure.status == 401) {
+            // A local biometric result is never accepted as server authorization.
+            discardOfflinePortfolio()
+            api.clearSession()
+            lock()
+            if (!secureSignInEnabled) clearPrivateData()
+            return
+        }
+        when (source) {
+            StartupSyncSection.PORTFOLIO ->
+                portfolioSyncError = "Investments could not be loaded. Check your connection and try again."
+            StartupSyncSection.DOCUMENTS -> documentsSyncError = "Documents could not be loaded. Try again."
+            StartupSyncSection.OPTIONAL -> Unit
         }
     }
 
@@ -1629,22 +1660,11 @@ class PortfolioModel(
 
     internal fun linkExistingBondPurchase(pending: JsonRecord, purchase: JsonRecord, completed: () -> Unit) = action {
         require(user != null && !isGuest) { "Sign in to link a pending bond purchase." }
-        linkImportedBondPurchase(api, pending, purchase)
-        completed()
-        refreshAfterWrite("Pending bond linked to the imported confirmation. Counted once.")
+        investmentWrites.linkImportedBond(pending, purchase, completed)
     }
 
     fun confirmPendingPurchase(purchase: JsonRecord, completed: () -> Unit = {}) = action {
-        require(purchase.optBoolean("canConfirmWithoutPdf")) {
-            "Use your personal PDF to confirm the final allocation and price."
-        }
-        api.request(
-            "/api/bonds/purchases/${purchase.text("id")}/confirm",
-            "POST",
-            JsonRecord().put("confirmed", true).put("issuanceDocumentId", purchase.text("issuanceDocumentId")),
-        )
-        completed()
-        refreshAfterWrite("Purchase confirmed. No personal PDF was added.")
+        investmentWrites.confirmPendingBond(purchase, completed)
     }
 
     fun saveImportedApplicationForm(review: JsonRecord, sharingConfirmed: Boolean, completed: () -> Unit) =
@@ -1669,13 +1689,7 @@ class PortfolioModel(
             return
         }
         action {
-            api.request(
-                "/api/bonds/purchases" + (id?.let { "/$it" } ?: ""),
-                if (id == null) "POST" else "PUT",
-                purchase,
-            )
-            completed()
-            refreshAfterWrite("Purchase saved to your portfolio.")
+            investmentWrites.saveBond(purchase, id, completed)
         }
     }
 
@@ -1685,9 +1699,7 @@ class PortfolioModel(
             return
         }
         action {
-            api.request("/api/bonds/purchases/$id", "DELETE")
-            completed()
-            refreshAfterWrite("Purchase deleted.")
+            investmentWrites.deleteBond(id, completed)
         }
     }
 
@@ -1709,19 +1721,7 @@ class PortfolioModel(
             return
         }
         action {
-            if (holding.text("pendingOrderId").isNotBlank()) {
-                api.request(
-                    "/api/bonds/share-orders/${holding.text("pendingOrderId")}/confirm",
-                    "POST",
-                    JsonRecord()
-                        .put("confirmed", true)
-                        .put("version", holding.optInt("pendingOrderVersion"))
-                        .put("purchase", holding),
-                )
-                reloadShareOrders()
-            } else api.request("/api/bonds/equities", "POST", holding)
-            completed()
-            refreshAfterWrite("Share purchase saved.")
+            investmentWrites.saveEquity(holding, completed)
         }
     }
 
@@ -1887,7 +1887,7 @@ class PortfolioModel(
     }
 
     fun logout() =
-        runAction(allowLocked = true) {
+        runAction(AccountActionPolicy.SESSION_CONTROL) {
             try {
                 if (!offlineSession)
                     api.request(
@@ -1983,7 +1983,7 @@ class PortfolioModel(
             loadGuestPortfolio()
             refreshGuestQuotes()
         } else
-            runAction(allowLocked = true, failureMessage = CONNECTION_ERROR_MESSAGE) {
+            runAction(AccountActionPolicy.SESSION_CONTROL, failureMessage = CONNECTION_ERROR_MESSAGE) {
                 UnlockPerformance.measure("public_assets") { loadPublicData() }
                 if (!locked && !deferAccountStartup && entryChoice != MANUAL_ACCOUNT_ENTRY) checkSession()
                 if (backendOriginMigrated) message = "Please sign in again to reconnect your account."
@@ -1993,3 +1993,19 @@ class PortfolioModel(
 
 internal const val SESSION_BACKGROUND_GRACE_MILLIS = 30_000L
 internal const val DATA_CACHE_MILLIS = 60_000L
+
+// Bound verification without delaying a protected cached first frame or granting offline write access.
+private const val REMEMBERED_ACCOUNT_VERIFICATION_TIMEOUT_MILLIS = 8_000L
+
+/** Session control bypasses lock and saved-view guards; guest/busy admission still applies to every action. */
+private enum class AccountActionPolicy {
+    ORDINARY,
+    SESSION_CONTROL,
+}
+
+/** Startup sections have distinct failure destinations, not user-facing string identifiers. */
+private enum class StartupSyncSection {
+    PORTFOLIO,
+    DOCUMENTS,
+    OPTIONAL,
+}

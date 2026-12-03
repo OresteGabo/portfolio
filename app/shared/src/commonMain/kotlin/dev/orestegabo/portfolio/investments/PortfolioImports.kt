@@ -39,6 +39,7 @@ internal class PortfolioImports(
         get() = host.api
 
     private val uploader = PdfChunkUploader { api.request("/api/bonds/documents", "POST", it) }
+    private val purchaseWriter = ImportedPurchaseWriter({ api }, { uploadedDocument })
     private val canPublishPublicData
         get() = host.canPublishPublicData
 
@@ -485,85 +486,17 @@ internal class PortfolioImports(
         val reusingDocument = uploadedDocument != null
         try {
             if (uploadedDocument == null) {
-                val pdf = importedPdf!!
-                val result =
-                    uploader.upload(
-                        pdf,
-                        pdfUploadId,
-                        metadata = {
-                            JsonRecord()
-                                .put("label", if (bond) "Bond confirmation" else "Share purchase contract")
-                                .put("instrumentName", purchase.text(if (bond) "bondName" else "securityName"))
-                                .put("issuer", purchase.text(if (bond) "issuer" else "broker"))
-                                .put("documentDate", purchase.text(if (bond) "purchaseDate" else "tradeDate"))
-                                .put("category", if (bond) "Bond confirmation" else "Share contract")
-                        },
-                        progress = { sent, count ->
-                            pdfImportProgress = PdfImportProgress(PdfImportStage.UPLOADING, "$sent / $count")
-                        },
-                    )
-                uploadedDocument = result.text("documentId").takeIf(String::isNotBlank)
-                updateImport { it.copy(documentId = uploadedDocument.orEmpty()) }
-                require(uploadedDocument != null) { "The PDF could not be saved. Try again." }
+                uploadPrivatePdf {
+                    JsonRecord()
+                        .put("label", if (bond) "Bond confirmation" else "Share purchase contract")
+                        .put("instrumentName", purchase.text(if (bond) "bondName" else "securityName"))
+                        .put("issuer", purchase.text(if (bond) "issuer" else "broker"))
+                        .put("documentDate", purchase.text(if (bond) "purchaseDate" else "tradeDate"))
+                        .put("category", if (bond) "Bond confirmation" else "Share contract")
+                }
             }
             pdfImportProgress = PdfImportProgress(PdfImportStage.SAVING)
-            require(bond || !reusingDocument || purchase.text("contractNote").isNotBlank()) {
-                "This import may already be saved. Check your portfolio before trying again."
-            }
-            val storedDocument = uploadedDocument.orEmpty()
-            // Resolve a completed write before retrying a new-record POST after a lost response.
-            val existingMatches =
-                if (bond && id == null)
-                    api.request("/api/bonds/purchases").rows("purchases").filter {
-                        it.text("confirmationDocumentId") == storedDocument && it.text("status") != "submitted"
-                    }
-                else if (!bond && purchase.text("contractNote").isNotBlank())
-                    api.request("/api/bonds/equities").rows("holdings").filter {
-                        it.text("contractNote") == purchase.text("contractNote") &&
-                            it.text("ticker") == purchase.text("ticker") &&
-                            it.text("tradeDate") == purchase.text("tradeDate")
-                    }
-                else emptyList()
-            require(existingMatches.size <= 1) {
-                "This import may already be saved. Check your portfolio before trying again."
-            }
-            val existing = existingMatches.singleOrNull()
-            require(
-                bond ||
-                    existing == null ||
-                    existing.text("broker").equals(purchase.text("broker"), true) &&
-                        listOf("shares", "pricePerShare", "netAmountPayable").all {
-                            existing.optDouble(it) == purchase.optDouble(it)
-                        },
-            ) {
-                "The saved purchase differs from this PDF. Review your portfolio before importing again."
-            }
-            val response =
-                if (pendingOrderId.isNotBlank()) {
-                    api.request(
-                        "/api/bonds/share-orders/$pendingOrderId/confirm",
-                        "POST",
-                        JsonRecord()
-                            .put("confirmed", true)
-                            .put("version", review.optInt("pendingOrderVersion"))
-                            .put(
-                                "purchase",
-                                JsonRecord(purchase.toString()).put("contractDocumentId", uploadedDocument),
-                            ),
-                    )
-                } else if (existing != null && existing.text("contractDocumentId").isNotBlank())
-                    JsonRecord().put("id", existing.text("id"))
-                else
-                    api.request(
-                        if (bond) "/api/bonds/purchases" + (id?.let { "/$it" } ?: "") else "/api/bonds/equities",
-                        if (bond && id != null) "PUT" else "POST",
-                        JsonRecord(purchase.toString()).apply {
-                            if (bond) put("confirmationDocumentId", uploadedDocument)
-                            else put("contractDocumentId", uploadedDocument)
-                        },
-                    )
-            val purchaseId =
-                id ?: response.optJSONObject(if (bond) "purchase" else "holding")?.text("id") ?: response.text("id")
+            val purchaseId = purchaseWriter.save(review, purchase, id, bond, reusingDocument, pendingOrderId)
             finishImport(ImportOutcome.PURCHASE, purchaseId)
             importedPdf = null
             importedReview = null
@@ -591,26 +524,14 @@ internal class PortfolioImports(
         if (checkExistingBeforeSave(review, completed)) return@action
         try {
             if (uploadedDocument == null) {
-                val pdf = importedPdf!!
-                val result =
-                    uploader.upload(
-                        pdf,
-                        pdfUploadId,
-                        metadata = {
-                            JsonRecord()
-                                .put("label", "BK Capital statement")
-                                .put("category", "Statement")
-                                .put("instrumentName", "Investment account statement")
-                                .put("issuer", "BK Capital")
-                                .put("documentDate", review.text("toDate"))
-                        },
-                        progress = { sent, count ->
-                            pdfImportProgress = PdfImportProgress(PdfImportStage.UPLOADING, "$sent / $count")
-                        },
-                    )
-                uploadedDocument = result.text("documentId").takeIf(String::isNotBlank)
-                updateImport { it.copy(documentId = uploadedDocument.orEmpty()) }
-                require(uploadedDocument != null) { "The PDF could not be saved. Try again." }
+                uploadPrivatePdf {
+                    JsonRecord()
+                        .put("label", "BK Capital statement")
+                        .put("category", "Statement")
+                        .put("instrumentName", "Investment account statement")
+                        .put("issuer", "BK Capital")
+                        .put("documentDate", review.text("toDate"))
+                }
             }
             pdfImportProgress = PdfImportProgress(PdfImportStage.SAVING)
             val result =
@@ -635,6 +556,23 @@ internal class PortfolioImports(
         } finally {
             pdfImportProgress = null
         }
+    }
+
+    /** Journal the private evidence before validating the response, so a failed save retains its retry state. */
+    private suspend fun uploadPrivatePdf(metadata: () -> JsonRecord) {
+        val pdf = importedPdf!!
+        val result =
+            uploader.upload(
+                pdf,
+                pdfUploadId,
+                metadata = metadata,
+                progress = { sent, count ->
+                    pdfImportProgress = PdfImportProgress(PdfImportStage.UPLOADING, "$sent / $count")
+                },
+            )
+        uploadedDocument = result.text("documentId").takeIf(String::isNotBlank)
+        updateImport { it.copy(documentId = uploadedDocument.orEmpty()) }
+        require(uploadedDocument != null) { "The PDF could not be saved. Try again." }
     }
 
     fun saveImportedApplicationForm(review: JsonRecord, sharingConfirmed: Boolean, completed: () -> Unit) =

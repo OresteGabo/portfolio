@@ -36,6 +36,8 @@ private val destinations =
         Destination("Settings", "Settings", Icons.Outlined.Settings, Icons.Filled.Settings),
     )
 
+private val purchaseRecordIdPattern = Regex("[A-Za-z0-9_-]{1,120}")
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun InvestmentApp(model: PortfolioModel) {
@@ -410,6 +412,46 @@ fun InvestmentApp(model: PortfolioModel) {
             confirmationTarget = null
             imported(review)
         }
+    fun openNotification(item: JsonRecord) {
+        when (notificationDestination(item)) {
+            NotificationDestination.CALENDAR -> openCalendarAt(calendarDate(item.text("dueDate")))
+            NotificationDestination.PURCHASE ->
+                model.action {
+                    val result = model.readPurchase(item.text("purchaseId"))
+                    notificationPurchase = result.getJSONObject("purchase")
+                }
+            NotificationDestination.DOCUMENT ->
+                model.action {
+                    val row = model.readStatementItem(item.text("statementId"))
+                    if (row == null) model.message = "This document reminder has already been resolved."
+                    else model.showStatementRecordReview(row)
+                }
+            NotificationDestination.ISSUANCE ->
+                model.openDocumentPreview(
+                    JsonRecord()
+                        .put("id", item.text("documentId"))
+                        .put("downloadUrl", "/api/bonds/documents/${item.text("documentId")}")
+                        .put("label", "Bond issuance results"),
+                )
+            NotificationDestination.SECURITY -> {
+                securityNotificationId = item.text("id")
+                notificationPanel = "security"
+            }
+            NotificationDestination.TARGET -> notificationPanel = "target"
+            NotificationDestination.REPORT -> notificationPanel = "report"
+            null -> Unit
+        }
+    }
+    fun openImportedPurchase(id: String) {
+        // Resolve inside the action: a document link can outlive the currently loaded purchase preview.
+        model.action {
+            require(purchaseRecordIdPattern.matches(id)) { "Check the purchase details." }
+            val row =
+                model.purchases.firstOrNull { it.text("id") == id } ?: model.readPurchase(id).optJSONObject("purchase")
+            require(row != null) { "Check the purchase details." }
+            detail = row
+        }
+    }
     val colors = structCapitalColorScheme(dark)
     CompositionLocalProvider(
         LocalFormBackDispatcher provides formBackDispatcher,
@@ -1006,42 +1048,7 @@ fun InvestmentApp(model: PortfolioModel) {
                                 NotificationsScreen(
                                     model,
                                     openPortfolio = { tab = "Portfolio" },
-                                    openNotification = { item ->
-                                        when (notificationDestination(item)) {
-                                            NotificationDestination.CALENDAR ->
-                                                openCalendarAt(calendarDate(item.text("dueDate")))
-                                            NotificationDestination.PURCHASE ->
-                                                model.action {
-                                                    val result = model.readPurchase(item.text("purchaseId"))
-                                                    notificationPurchase = result.getJSONObject("purchase")
-                                                }
-                                            NotificationDestination.DOCUMENT ->
-                                                model.action {
-                                                    val row = model.readStatementItem(item.text("statementId"))
-                                                    if (row == null)
-                                                        model.message =
-                                                            "This document reminder has already been resolved."
-                                                    else model.showStatementRecordReview(row)
-                                                }
-                                            NotificationDestination.ISSUANCE ->
-                                                model.openDocumentPreview(
-                                                    JsonRecord()
-                                                        .put("id", item.text("documentId"))
-                                                        .put(
-                                                            "downloadUrl",
-                                                            "/api/bonds/documents/${item.text("documentId")}",
-                                                        )
-                                                        .put("label", "Bond issuance results"),
-                                                )
-                                            NotificationDestination.SECURITY -> {
-                                                securityNotificationId = item.text("id")
-                                                notificationPanel = "security"
-                                            }
-                                            NotificationDestination.TARGET -> notificationPanel = "target"
-                                            NotificationDestination.REPORT -> notificationPanel = "report"
-                                            null -> Unit
-                                        }
-                                    },
+                                    openNotification = ::openNotification,
                                 )
                             missingDocuments -> MissingDocumentsScreen(model, ::uploadMissing)
                             pendingEntry ->
@@ -1245,18 +1252,7 @@ fun InvestmentApp(model: PortfolioModel) {
                                             confirmationTarget = null
                                             detail = null
                                         },
-                                        openPurchase = { id ->
-                                            model.action {
-                                                require(id.matches(Regex("[A-Za-z0-9_-]{1,120}"))) {
-                                                    "Check the purchase details."
-                                                }
-                                                val row =
-                                                    model.purchases.firstOrNull { it.text("id") == id }
-                                                        ?: model.readPurchase(id).optJSONObject("purchase")
-                                                require(row != null) { "Check the purchase details." }
-                                                detail = row
-                                            }
-                                        },
+                                        openPurchase = ::openImportedPurchase,
                                         openMissing = { missingDocuments = true },
                                         openBond = { detail = it },
                                         openShare = { shareDetail = it },
