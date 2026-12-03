@@ -53,7 +53,8 @@ private val sharePriceFieldPattern = pattern("""\bPrice\s*:[ \t]*(\S+)""")
 private val cdsAccountPattern = pattern("""CDS\s+Account\s+No\.\s*:\s*([A-Z0-9]+)""")
 private val cdsReferencePattern = pattern("""CDS\s+Ref\.\s+No\.\s*:\s*([A-Z0-9]+)""")
 private val tradeReportPattern = pattern("""Trade\s+Report\s+ID\s*:\s*(\d+)""")
-private val currencyNoticePattern = pattern("""All\s+figures\s+are\s+in\s+RWF""")
+// Match the complete supported currency token, never a prefix such as RWFX.
+private val currencyNoticePattern = pattern("""All\s+figures\s+are\s+in\s+RWF\b""")
 private val exchangeNoticePattern = pattern("""Exchange\s*:\s*RSE\b""")
 
 // A separated sign must not be discarded when taking the last amount token.

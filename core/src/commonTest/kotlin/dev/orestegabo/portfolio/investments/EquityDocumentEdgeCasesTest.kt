@@ -262,6 +262,19 @@ class EquityDocumentEdgeCasesTest {
     }
 
     @Test
+    fun unsupportedCurrencyCodeSuffixesMustNotInheritRwfAmounts() {
+        // Regression: the former notice pattern recognized RWF as a prefix of another currency token.
+        for (code in listOf("RWFX", "RWFFOO")) {
+            assertNull(
+                InvestmentDocumentRules.parseEquity(
+                    contract.replace("All figures are in RWF", "All figures are in $code"),
+                ),
+                code,
+            )
+        }
+    }
+
+    @Test
     fun exactRwfNoticeStillAllowsOrdinaryTrailingPunctuationAndWhitespace() {
         for (notice in listOf("RWF", "RWF.", "RWF;", "RWF  ", "RWF\t", "RWF\n")) {
             completeReview(contract.replace("All figures are in RWF", "All figures are in $notice"))
