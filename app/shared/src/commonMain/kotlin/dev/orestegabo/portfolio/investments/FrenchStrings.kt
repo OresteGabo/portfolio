@@ -1,6 +1,7 @@
 package dev.orestegabo.portfolio.investments
 
 // English source phrases are stable presentation keys; never use translated values as API identifiers.
+// Encounter order breaks ties between sentence templates with the same source length.
 internal val frenchStrings: Map<String, String> =
     mapOf(
         "Only saved purchases are shown." to "Seuls les achats enregistrés sur cet appareil sont affichés.",
@@ -374,7 +375,7 @@ internal val frenchStrings: Map<String, String> =
             "Montants d’acquisition uniquement. Le capital obligataire n’est pas une cotation de marché.",
         "Published closing price" to "Cours de clôture publié",
         "Value at published close" to "Valeur au cours de clôture publié",
-        "Unrealized gain / loss" to "Plus-value / moins-value latente",
+        "Unrealized gain / loss" to "Gain / perte latent(e)",
         "Market value unavailable. Acquisition cost is shown separately." to
             "Valeur de marché indisponible. Le coût d’acquisition est indiqué séparément.",
         "Fictional sample records never use real market quotations." to
@@ -740,7 +741,7 @@ internal val frenchStrings: Map<String, String> =
         "Legal documents" to "Documents juridiques",
         "Terms, privacy, data rights & credits" to "Conditions, confidentialité, droits et crédits",
         "Privacy Policy" to "Politique de confidentialité",
-        "Updated" to "Mise à jour",
+        "Updated" to "À jour",
         "Data Protection & Privacy Office" to "Bureau de protection des données et de la vie privée",
         "This notice could not be opened. Please try again." to "Impossible d’ouvrir cette mention. Réessayez.",
         "Confirmed share trade dates and unit prices may contribute to charts for other invited users. Names, PDFs and quantities are excluded." to
@@ -928,7 +929,6 @@ internal val frenchStrings: Map<String, String> =
         "Expected principal repayment; confirm receipt with your broker." to
             "Remboursement du capital prévu ; confirmez sa réception auprès du courtier.",
         "Refreshing…" to "Actualisation…",
-        "Updated" to "À jour",
         "Couldn’t refresh" to "Échec de l’actualisation",
         "Release to refresh" to "Relâchez pour actualiser",
         "Pull to refresh" to "Tirez pour actualiser",
@@ -1321,7 +1321,6 @@ internal val frenchStrings: Map<String, String> =
         "Manage purchase" to "Gérer l’achat",
         "Details" to "Détails",
         "Purchase date" to "Date d’achat",
-        "Tenor (years)" to "Durée (années)",
         "First coupon" to "Premier coupon",
         "Fees" to "Frais",
         "Coupon rate" to "Taux du coupon",
@@ -1393,7 +1392,6 @@ internal val frenchStrings: Map<String, String> =
         "Pause logo animation" to "Mettre l’animation du logo en pause",
         "Play logo animation" to "Reprendre l’animation du logo",
         "SECURE ACCESS" to "ACCÈS PROTÉGÉ",
-        "Unlock with {0}" to "Déverrouiller avec {0}",
         "Bonds · Shares · Documents" to "Obligations · Actions · Documents",
         "Portfolio locked" to "Portefeuille verrouillé",
         "Your saved sign-in is protected on this device." to
@@ -2230,7 +2228,6 @@ internal val frenchStrings: Map<String, String> =
         "Past" to "Passés",
         "No payments in this period" to "Aucun versement sur cette période",
         "Your position" to "Votre position",
-        "Unrealized gain / loss" to "Gain / perte latent(e)",
         "Return on purchase cost" to "Rendement sur le coût d’achat",
         "Includes recorded purchase fees. Excludes dividends, realized gains and future selling fees." to
             "Inclut les frais d’achat enregistrés. Exclut les dividendes, les gains réalisés et les futurs frais de vente.",
@@ -2601,7 +2598,6 @@ internal val frenchStrings: Map<String, String> =
         "Bond reminder saved" to "Rappel enregistré",
         "Bond reminder removed" to "Rappel supprimé",
         "Application form available" to "Formulaire disponible",
-        "Subscriptions closed" to "Souscriptions closes",
         "Set reminder for {0}" to "Activer le rappel pour {0}",
         "Remove reminder for {0}" to "Supprimer le rappel pour {0}",
         "Reminder on" to "Rappel activé",
