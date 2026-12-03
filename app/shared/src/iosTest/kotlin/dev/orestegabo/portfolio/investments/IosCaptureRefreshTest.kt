@@ -3,7 +3,8 @@ package dev.orestegabo.portfolio.investments
 import kotlin.test.*
 
 class IosCaptureRefreshTest {
-    @Test fun continuousScrollingDefersCaptureUntilDrawingSettles() {
+    @Test
+    fun continuousScrollingDefersCaptureUntilDrawingSettles() {
         val refresh = IosCaptureRefresh()
         assertNull(refresh.pendingFrame(1_000)) // No recorded scene yet.
         for (time in 0L..1_000L step 16L) {
@@ -15,7 +16,8 @@ class IosCaptureRefreshTest {
         assertEquals(7L, refresh.recordedRevision)
     }
 
-    @Test fun publishingAnIdleSceneDoesNotScheduleAnotherCapture() {
+    @Test
+    fun publishingAnIdleSceneDoesNotScheduleAnotherCapture() {
         val refresh = IosCaptureRefresh()
         refresh.drawn(1L, 0L)
         val frame = assertNotNull(refresh.pendingFrame(160L))
@@ -24,7 +26,8 @@ class IosCaptureRefreshTest {
         assertNull(refresh.pendingFrame(10_000L))
     }
 
-    @Test fun scrollingCachedChildLayersAlsoDefersAndSupersedesCaptures() {
+    @Test
+    fun scrollingCachedChildLayersAlsoDefersAndSupersedesCaptures() {
         val refresh = IosCaptureRefresh()
         refresh.drawn(1L, 0L)
         val oldFrame = assertNotNull(refresh.pendingFrame(160L))
@@ -38,7 +41,8 @@ class IosCaptureRefreshTest {
         assertEquals(1L, refresh.recordedRevision)
     }
 
-    @Test fun drawingDuringBackgroundConversionSupersedesTheOldImage() {
+    @Test
+    fun drawingDuringBackgroundConversionSupersedesTheOldImage() {
         val refresh = IosCaptureRefresh()
         refresh.drawn(1L, 0L)
         val oldFrame = assertNotNull(refresh.pendingFrame(160L))

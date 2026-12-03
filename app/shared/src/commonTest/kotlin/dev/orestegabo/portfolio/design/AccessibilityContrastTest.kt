@@ -7,13 +7,22 @@ import kotlin.test.Test
 import kotlin.test.assertTrue
 
 class AccessibilityContrastTest {
-    @Test fun dashboardLabelsStayReadableOnBothThemesIncludingDecorativeTint() {
+    @Test
+    fun dashboardLabelsStayReadableOnBothThemesIncludingDecorativeTint() {
         for (dark in listOf(false, true)) {
             val foreground = StructColors.Dashboard.insightForeground.resolve(dark)
-            val gradients = listOf(StructColors.Dashboard.allocationGradient, StructColors.Dashboard.incomeGradient,
-                StructColors.Dashboard.paymentGradient)
-            val accents = listOf(StructColors.Dashboard.allocationAccent, StructColors.Dashboard.incomeAccent,
-                StructColors.Dashboard.paymentAccent)
+            val gradients =
+                listOf(
+                    StructColors.Dashboard.allocationGradient,
+                    StructColors.Dashboard.incomeGradient,
+                    StructColors.Dashboard.paymentGradient,
+                )
+            val accents =
+                listOf(
+                    StructColors.Dashboard.allocationAccent,
+                    StructColors.Dashboard.incomeAccent,
+                    StructColors.Dashboard.paymentAccent,
+                )
             gradients.zip(accents).forEach { (gradient, accent) ->
                 gradient.resolve(dark).forEach { surface ->
                     // Conservative combined tint envelope for the decorative glow and fine paths.
@@ -25,7 +34,8 @@ class AccessibilityContrastTest {
         }
     }
 
-    @Test fun credentialBoundaryAndFocusRemainVisibleInBothThemes() {
+    @Test
+    fun credentialBoundaryAndFocusRemainVisibleInBothThemes() {
         for (dark in listOf(false, true)) {
             val colors = structCapitalColorScheme(dark)
             val fill = colors.onSurface.copy(alpha = .025f).compositeOver(colors.surface)

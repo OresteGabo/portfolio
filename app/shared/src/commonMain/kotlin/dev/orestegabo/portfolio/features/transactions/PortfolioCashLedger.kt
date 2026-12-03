@@ -1,32 +1,44 @@
 package dev.orestegabo.portfolio.features.transactions
 
+import androidx.compose.runtime.*
 import dev.orestegabo.portfolio.investments.JsonRecord
 import dev.orestegabo.portfolio.network.ApiException
 import dev.orestegabo.portfolio.network.PortfolioDataApi
-
-import androidx.compose.runtime.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
 /** One publication for ledger data and refresh status; records are detached read-only snapshots. */
 internal data class CashLedgerUiState(
-    val entries: List<JsonRecord> = emptyList(), val available: Boolean = false,
-    val error: String? = null, val isRefreshing: Boolean = false,
+    val entries: List<JsonRecord> = emptyList(),
+    val available: Boolean = false,
+    val error: String? = null,
+    val isRefreshing: Boolean = false,
 )
 
-/** Account cash activity; session guards and local guest writes remain with the model.
- * Owned by the ViewModel and called on its UI dispatcher, like its Compose state.
+/**
+ * Account cash activity; session guards and local guest writes remain with the model. Owned by the ViewModel and called
+ * on its UI dispatcher, like its Compose state.
  */
 internal class PortfolioCashLedger(
     private val currentApi: () -> PortfolioDataApi,
     private val refreshPortfolio: suspend () -> Unit,
 ) {
-    private val api get() = currentApi()
-    var state by mutableStateOf(CashLedgerUiState()); private set
-    val entries get() = state.entries
-    val available get() = state.available
-    val error get() = state.error
+    private val api
+        get() = currentApi()
+
+    var state by mutableStateOf(CashLedgerUiState())
+        private set
+
+    val entries
+        get() = state.entries
+
+    val available
+        get() = state.available
+
+    val error
+        get() = state.error
+
     private var refreshGeneration = 0L
 
     suspend fun reload() {
@@ -39,16 +51,30 @@ internal class PortfolioCashLedger(
             currentCoroutineContext().ensureActive()
             if (!ownsRefresh()) return
             state = CashLedgerUiState(JsonRecord.readOnlyList(response.rows("entries")), response.has("entries"))
-        } catch (cancelled: CancellationException) { throw cancelled }
-        catch (failure: ApiException) {
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: ApiException) {
             if (!ownsRefresh()) return
             if (failure.status == 401) throw failure
-            state = if (failure.status in listOf(404, 405)) {
-                CashLedgerUiState(error = "Cash activity is currently unavailable. Your investments remain available.")
-            } else state.copy(available = false, error = "Cash activity could not be refreshed. Try again.", isRefreshing = false)
+            state =
+                if (failure.status in listOf(404, 405)) {
+                    CashLedgerUiState(
+                        error = "Cash activity is currently unavailable. Your investments remain available.",
+                    )
+                } else
+                    state.copy(
+                        available = false,
+                        error = "Cash activity could not be refreshed. Try again.",
+                        isRefreshing = false,
+                    )
         } catch (_: Exception) {
             if (!ownsRefresh()) return
-            state = state.copy(available = false, error = "Cash activity could not be refreshed. Try again.", isRefreshing = false)
+            state =
+                state.copy(
+                    available = false,
+                    error = "Cash activity could not be refreshed. Try again.",
+                    isRefreshing = false,
+                )
         } finally {
             // An older request must not stop the newer request's loading indicator.
             if (generation == refreshGeneration) state = state.copy(isRefreshing = false)

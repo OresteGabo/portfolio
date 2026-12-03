@@ -29,10 +29,14 @@ import kotlinx.coroutines.isActive
 
 private object LoadingContours {
     private fun path(data: String) = PathParser().parsePathString(data).toPath()
+
     val initial = path(InziraBrandGeometry.INITIAL)
     val frame = path(InziraBrandGeometry.FRAME)
     // This route lights the folds; clipping retains the exact master outline and its gaps.
-    val flow = path("M150 95 C205 65 260 80 302 119 C285 130 254 145 235 157 L220 200 L209 238 C187 250 162 268 139 284 C170 311 199 337 220 326 L285 304")
+    val flow =
+        path(
+            "M150 95 C205 65 260 80 302 119 C285 130 254 145 235 157 L220 200 L209 238 C187 250 162 268 139 284 C170 311 199 337 220 326 L285 304",
+        )
     val flowMeasure = PathMeasure().apply { setPath(flow, false) }
     // PathMeasure reads the first (outer) contour of the compound frame.
     val frameMeasure = PathMeasure().apply { setPath(frame, false) }
@@ -53,18 +57,23 @@ fun InziraLoadingMark(
     val trail = remember { Path() }
     LaunchedEffect(active, reduced, lifecycle) {
         phase.floatValue = 0f
-        if (active && !reduced) lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            var previous: Long? = null
-            while (isActive) withFrameNanos { now ->
-                previous?.let { last ->
-                    phase.floatValue = (phase.floatValue + (now - last).coerceAtMost(100_000_000L) / 2_600_000_000f) % 1f
+        if (active && !reduced)
+            lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                var previous: Long? = null
+                while (isActive) withFrameNanos { now ->
+                    previous?.let { last ->
+                        phase.floatValue =
+                            (phase.floatValue + (now - last).coerceAtMost(100_000_000L) / 2_600_000_000f) % 1f
+                    }
+                    previous = now
                 }
-                previous = now
             }
-        }
     }
-    Canvas(modifier.then(if (active) Modifier.progressSemantics() else Modifier)
-        .semantics { if (label != null) contentDescription = label }) {
+    Canvas(
+        modifier.then(if (active) Modifier.progressSemantics() else Modifier).semantics {
+            if (label != null) contentDescription = label
+        },
+    ) {
         val unit = minOf(size.width / 440f, size.height / 440f)
         translate((size.width - 440f * unit) / 2f, (size.height - 400f * unit) / 2f) {
             scale(unit, unit, pivot = Offset.Zero) {
@@ -82,7 +91,12 @@ fun InziraLoadingMark(
                         trail.reset()
                         measure.getSegment(from, minOf(end, measure.length), trail, true)
                         if (end > measure.length) measure.getSegment(0f, end - measure.length, trail, true)
-                        drawPath(trail, tint, alpha = alpha, style = Stroke(width, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                        drawPath(
+                            trail,
+                            tint,
+                            alpha = alpha,
+                            style = Stroke(width, cap = StrokeCap.Round, join = StrokeJoin.Round),
+                        )
                     }
                     clipPath(LoadingContours.initial) {
                         segment(LoadingContours.flowMeasure, progress - .15f, .40f, 140f, .18f)

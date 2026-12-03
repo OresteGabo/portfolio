@@ -1,12 +1,28 @@
-# Mobile-only editing defaults; no repository-wide formatting or file-length budget.
+# Mobile Kotlin layout is enforced by scripts/format-kmp.py; no file-length budget.
 [{core,app/shared,app/androidApp}/src/**.kt]
 charset = utf-8
 indent_style = space
 indent_size = 4
+end_of_line = lf
 insert_final_newline = true
+max_line_length = 120
+ij_continuation_indent_size = 4
+ij_kotlin_code_style_defaults = KOTLIN_OFFICIAL
 
 [{core,app/shared,app/androidApp}/build.gradle.kts]
 charset = utf-8
 indent_style = space
 indent_size = 4
+end_of_line = lf
 insert_final_newline = true
+max_line_length = 120
+ij_continuation_indent_size = 4
+
+[{build,settings}.gradle.kts]
+charset = utf-8
+indent_style = space
+indent_size = 4
+end_of_line = lf
+insert_final_newline = true
+max_line_length = 120
+ij_continuation_indent_size = 4

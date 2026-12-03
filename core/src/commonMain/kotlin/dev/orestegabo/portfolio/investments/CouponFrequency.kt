@@ -3,9 +3,9 @@ package dev.orestegabo.portfolio.investments
 import kotlin.jvm.JvmInline
 
 /**
- * Number of coupon payments per year, independent of tenor, rate and receipt status.
- * Counts without an integral month interval remain valid when published payment dates exist.
- * The Int at public/record boundaries is retained for compatibility; domain scheduling uses this type.
+ * Number of coupon payments per year, independent of tenor, rate and receipt status. Counts without an integral month
+ * interval remain valid when published payment dates exist. The Int at public/record boundaries is retained for
+ * compatibility; domain scheduling uses this type.
  */
 @JvmInline
 internal value class CouponFrequency(val paymentsPerYear: Int) {
@@ -22,6 +22,7 @@ internal value class CouponFrequency(val paymentsPerYear: Int) {
 
         /** Accept the existing numeric record representation without rounding/truncating fractional counts. */
         fun fromNumber(value: Double): CouponFrequency? =
-            if (value.isFinite() && value % 1.0 == 0.0 && accepts(value.toInt())) CouponFrequency(value.toInt()) else null
+            if (value.isFinite() && value % 1.0 == 0.0 && accepts(value.toInt())) CouponFrequency(value.toInt())
+            else null
     }
 }

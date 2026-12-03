@@ -1,4 +1,5 @@
 @file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
+
 package dev.orestegabo.portfolio.investments
 
 import androidx.compose.runtime.*
@@ -16,11 +17,15 @@ internal actual fun PlatformShakeListener(enabled: Boolean, onShake: () -> Unit)
         if (enabled && manager.accelerometerAvailable) {
             manager.accelerometerUpdateInterval = 0.02
             manager.startAccelerometerUpdatesToQueue(NSOperationQueue.mainQueue) { data, _ ->
-                if (data != null && listening) data.acceleration.useContents {
-                    if (detector.sample((data.timestamp * 1000).toLong(), x, y, z)) callback()
-                }
+                if (data != null && listening)
+                    data.acceleration.useContents {
+                        if (detector.sample((data.timestamp * 1000).toLong(), x, y, z)) callback()
+                    }
             }
         }
-        onDispose { listening = false; manager.stopAccelerometerUpdates() }
+        onDispose {
+            listening = false
+            manager.stopAccelerometerUpdates()
+        }
     }
 }

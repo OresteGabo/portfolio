@@ -104,10 +104,11 @@ object StructColors {
 
     object Dashboard {
         val gold = Color(0xFFECC75F)
-        val worthGradient = ThemeGradient(
-            listOf(Color(0xFFF5F0DF), Color(0xFFEDE3C4), Color(0xFFF2ECD9)),
-            listOf(Color(0xFF2E321C), Color(0xFF4D4117), Color(0xFF20251B))
-        )
+        val worthGradient =
+            ThemeGradient(
+                listOf(Color(0xFFF5F0DF), Color(0xFFEDE3C4), Color(0xFFF2ECD9)),
+                listOf(Color(0xFF2E321C), Color(0xFF4D4117), Color(0xFF20251B)),
+            )
         val worthText = ThemeColor(Brand.ink, Theme.darkOnSurface)
         val worthMetricLabel = ThemeColor(Color(0xFF615C4D), Color(0xFFDAD7C6))
         val worthAccent = ThemeColor(Brand.olive, gold)
@@ -116,18 +117,21 @@ object StructColors {
         val allocationAccent = ThemeColor(Color(0xFF9A731B), gold)
         val incomeAccent = ThemeColor(Color(0xFF63732E), Color(0xFFD5CC7D))
         val paymentAccent = ThemeColor(Color(0xFF386D71), Color(0xFFACCECB))
-        val allocationGradient = ThemeGradient(
-            listOf(Color(0xFFF8F0D8), Color(0xFFF3F5EC)),
-            listOf(Color(0xFF303021), Color(0xFF1C2119))
-        )
-        val incomeGradient = ThemeGradient(
-            listOf(Color(0xFFF1F1D9), Color(0xFFE8F0E3)),
-            listOf(Color(0xFF303025), Color(0xFF20251A))
-        )
-        val paymentGradient = ThemeGradient(
-            listOf(Color(0xFFE4F0EB), Color(0xFFF2F0DF)),
-            listOf(Color(0xFF263334), Color(0xFF1B2423))
-        )
+        val allocationGradient =
+            ThemeGradient(
+                listOf(Color(0xFFF8F0D8), Color(0xFFF3F5EC)),
+                listOf(Color(0xFF303021), Color(0xFF1C2119)),
+            )
+        val incomeGradient =
+            ThemeGradient(
+                listOf(Color(0xFFF1F1D9), Color(0xFFE8F0E3)),
+                listOf(Color(0xFF303025), Color(0xFF20251A)),
+            )
+        val paymentGradient =
+            ThemeGradient(
+                listOf(Color(0xFFE4F0EB), Color(0xFFF2F0DF)),
+                listOf(Color(0xFF263334), Color(0xFF1B2423)),
+            )
         val insightForeground = ThemeColor(Color(0xFF252C24), Color(0xFFF4F1E6))
         val allocationHighlight = Color(0xFFF6DC87)
     }

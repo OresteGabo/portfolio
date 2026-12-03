@@ -1,4 +1,5 @@
 @file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
+
 package dev.orestegabo.portfolio.investments
 
 import androidx.compose.runtime.*
@@ -13,8 +14,14 @@ internal actual fun rememberReducedMotion(): Boolean {
     var enabled by remember { mutableStateOf(UIAccessibilityIsReduceMotionEnabled()) }
     DisposableEffect(Unit) {
         val center = NSNotificationCenter.defaultCenter
-        val observer = center.addObserverForName(UIAccessibilityReduceMotionStatusDidChangeNotification,
-            `object` = null, queue = NSOperationQueue.mainQueue) { enabled = UIAccessibilityIsReduceMotionEnabled() }
+        val observer =
+            center.addObserverForName(
+                UIAccessibilityReduceMotionStatusDidChangeNotification,
+                `object` = null,
+                queue = NSOperationQueue.mainQueue,
+            ) {
+                enabled = UIAccessibilityIsReduceMotionEnabled()
+            }
         enabled = UIAccessibilityIsReduceMotionEnabled()
         onDispose { center.removeObserver(observer) }
     }
@@ -24,5 +31,10 @@ internal actual fun rememberReducedMotion(): Boolean {
 @Composable
 internal actual fun rememberSelectionFeedback(): () -> Unit {
     val generator = remember { UISelectionFeedbackGenerator() }
-    return remember(generator) { { generator.selectionChanged(); generator.prepare() } }
+    return remember(generator) {
+        {
+            generator.selectionChanged()
+            generator.prepare()
+        }
+    }
 }

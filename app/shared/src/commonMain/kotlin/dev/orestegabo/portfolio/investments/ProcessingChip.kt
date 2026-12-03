@@ -19,9 +19,9 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.layout.ContentScale
-import portfolio.app.shared.generated.resources.*
 import kotlin.math.PI
 import kotlin.math.sin
+import portfolio.app.shared.generated.resources.*
 
 /** The whole package face is an etched Inzira circuit, projected onto the silicon plane. */
 @Composable
@@ -32,12 +32,27 @@ internal fun ProcessingChip(dark: Boolean, progress: Float, modifier: Modifier) 
     val etching = remember {
         // Same isometric projection as the source package: x=320+120(u-v), y=100+66(u+v).
         // The mark spans u/v .08..92, rather than sitting inside a separate central die.
-        val plane = Matrix(floatArrayOf(
-            120f * .84f / 440f, 66f * .84f / 440f, 0f, 0f,
-            -120f * .84f / 400f, 66f * .84f / 400f, 0f, 0f,
-            0f, 0f, 1f, 0f,
-            320f, 110.56f, 0f, 1f,
-        ))
+        val plane =
+            Matrix(
+                floatArrayOf(
+                    120f * .84f / 440f,
+                    66f * .84f / 440f,
+                    0f,
+                    0f,
+                    -120f * .84f / 400f,
+                    66f * .84f / 400f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    1f,
+                    0f,
+                    320f,
+                    110.56f,
+                    0f,
+                    1f,
+                ),
+            )
         fun projected(data: String) = PathParser().parsePathString(data).toPath().apply { transform(plane) }
         listOf(
             projected(InziraBrandGeometry.INITIAL),
@@ -49,11 +64,25 @@ internal fun ProcessingChip(dark: Boolean, progress: Float, modifier: Modifier) 
         Canvas(Modifier.fillMaxSize()) {
             val center = Offset(size.width / 2f, size.height * .42f)
             val radius = size.width * .40f
-            drawCircle(Brush.radialGradient(listOf(ink.copy(alpha = .22f * charge), ink.copy(alpha = 0f)),
-                center = center, radius = radius), radius, center)
+            drawCircle(
+                Brush.radialGradient(
+                    listOf(ink.copy(alpha = .22f * charge), ink.copy(alpha = 0f)),
+                    center = center,
+                    radius = radius,
+                ),
+                radius,
+                center,
+            )
         }
-        Image(onboardingPainter(if (dark) Res.drawable.onboarding_processor_blank_dark else Res.drawable.onboarding_processor_blank_light),
-            null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+        Image(
+            onboardingPainter(
+                if (dark) Res.drawable.onboarding_processor_blank_dark
+                else Res.drawable.onboarding_processor_blank_light,
+            ),
+            null,
+            Modifier.fillMaxSize(),
+            contentScale = ContentScale.Fit,
+        )
         Canvas(Modifier.fillMaxSize()) {
             // Match ContentScale.Fit exactly, so the paths are flush with the bitmap's metal face.
             val unit = minOf(size.width / 320f, size.height / 240f)
@@ -75,7 +104,12 @@ internal fun ProcessingChip(dark: Boolean, progress: Float, modifier: Modifier) 
                                 val measure = PathMeasure().apply { setPath(channel, false) }
                                 val distance = measure.length * packet
                                 val trail = Path()
-                                measure.getSegment((distance - measure.length * .25f).coerceAtLeast(0f), distance, trail, true)
+                                measure.getSegment(
+                                    (distance - measure.length * .25f).coerceAtLeast(0f),
+                                    distance,
+                                    trail,
+                                    true,
+                                )
                                 val fade = minOf(packet / .12f, (1f - packet) / .12f, 1f)
                                 drawPath(trail, ink, alpha = .18f * fade, style = Stroke(7f, cap = StrokeCap.Round))
                                 drawPath(trail, ink, alpha = fade, style = Stroke(2f, cap = StrokeCap.Round))
@@ -84,14 +118,15 @@ internal fun ProcessingChip(dark: Boolean, progress: Float, modifier: Modifier) 
                         }
                         val release = onboardingPhase(progress, .50f, .64f)
                         val fade = sin(PI * release).toFloat().coerceAtLeast(0f)
-                        val rim = Path().apply {
-                            val expansion = release * 12f
-                            moveTo(320f, 100f - expansion)
-                            lineTo(440f + expansion, 166f)
-                            lineTo(320f, 232f + expansion)
-                            lineTo(200f - expansion, 166f)
-                            close()
-                        }
+                        val rim =
+                            Path().apply {
+                                val expansion = release * 12f
+                                moveTo(320f, 100f - expansion)
+                                lineTo(440f + expansion, 166f)
+                                lineTo(320f, 232f + expansion)
+                                lineTo(200f - expansion, 166f)
+                                close()
+                            }
                         drawPath(rim, ink, alpha = .35f * fade, style = Stroke(1f))
                     }
                 }

@@ -10,7 +10,10 @@ data class OcrTextBlock(val text: String, val left: Double, val bottom: Double, 
 fun layoutOcrText(blocks: List<OcrTextBlock>): String {
     data class Line(val center: Double, val height: Double, val blocks: MutableList<OcrTextBlock>)
     val lines = mutableListOf<Line>()
-    blocks.filter { it.text.isNotBlank() && it.left.isFinite() && it.bottom.isFinite() && it.height.isFinite() && it.height > 0 }
+    blocks
+        .filter {
+            it.text.isNotBlank() && it.left.isFinite() && it.bottom.isFinite() && it.height.isFinite() && it.height > 0
+        }
         .sortedWith(compareByDescending<OcrTextBlock> { it.bottom + it.height / 2 }.thenBy { it.left })
         .forEach { block ->
             val center = block.bottom + block.height / 2

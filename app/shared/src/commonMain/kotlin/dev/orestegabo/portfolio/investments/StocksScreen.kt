@@ -29,8 +29,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -44,7 +44,7 @@ import kotlinx.coroutines.launch
 enum class ChartPeriod(val label: String) {
     ALL("all"),
     YEAR("year"),
-    MONTH("month")
+    MONTH("month"),
 }
 
 enum class StockSection(val label: String) {
@@ -53,6 +53,7 @@ enum class StockSection(val label: String) {
 
     override fun toString(): String = label
 }
+
 @Composable
 fun StocksScreen(model: PortfolioModel, openShare: (JsonRecord) -> Unit) {
     val reducedMotion = LocalReducedMotion.current
@@ -66,16 +67,29 @@ fun StocksScreen(model: PortfolioModel, openShare: (JsonRecord) -> Unit) {
     val loadingRevisions = history.loadingRevisions
     var refreshRevision by remember { mutableIntStateOf(0) }
     val quoteRows = model.quotes?.rows("quotes").orEmpty()
-    val watchlist = listOf("BOK" to "BK Group", "BLR" to "Bralirwa", "IMR" to "I&M Bank Rwanda", "CMR" to "Cimerwa", "RHB" to "RH Bophelo", "NMG" to "Nation Media Group", "USL" to "Uchumi", "KCB" to "KCB", "MTNR" to "MTN Rwanda", "EQTY" to "Equity Bank Group")
+    val watchlist =
+        listOf(
+            "BOK" to "BK Group",
+            "BLR" to "Bralirwa",
+            "IMR" to "I&M Bank Rwanda",
+            "CMR" to "Cimerwa",
+            "RHB" to "RH Bophelo",
+            "NMG" to "Nation Media Group",
+            "USL" to "Uchumi",
+            "KCB" to "KCB",
+            "MTNR" to "MTN Rwanda",
+            "EQTY" to "Equity Bank Group",
+        )
     val pager = rememberPagerState(pageCount = { watchlist.size })
     val scope = rememberCoroutineScope()
     val ticker = watchlist[pager.currentPage].first
 
     fun selectCompany(symbol: String) {
         val page = watchlist.indexOfFirst { it.first == symbol }
-        if (page >= 0) scope.launch {
-            if (reducedMotion) pager.scrollToPage(page) else pager.animateScrollToPage(page)
-        }
+        if (page >= 0)
+            scope.launch {
+                if (reducedMotion) pager.scrollToPage(page) else pager.animateScrollToPage(page)
+            }
     }
 
     LaunchedEffect(Unit) { if (model.quotes == null || model.market == null) model.loadMarket() }
@@ -90,13 +104,42 @@ fun StocksScreen(model: PortfolioModel, openShare: (JsonRecord) -> Unit) {
         history.load(symbol, selectedPeriod, revision)
     }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (model.isGuest) item { DetailNote(if (model.sampleGuest) "Fictional sample records never use real market quotations." else "Market quotes are currently unavailable. Your local portfolio works offline.") }
-        item { Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { ChoiceRow(StockSection.entries, section) { section = it } }
-            model.quotes?.optJSONObject("source")?.let { source -> AppText(if (source.optBoolean("stale")) "Stale prices" else source.text("publishedAt").take(10), style = MaterialTheme.typography.labelSmall, color = if (source.optBoolean("stale")) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) }
-            IconButton(enabled = !model.busy, onClick = { history.clearFailures(); refreshRevision++; model.loadMarket(true) }) { AppIcon(Icons.Outlined.Refresh, "Refresh prices") }
-        } }
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        if (model.isGuest)
+            item {
+                DetailNote(
+                    if (model.sampleGuest) "Fictional sample records never use real market quotations."
+                    else "Market quotes are currently unavailable. Your local portfolio works offline.",
+                )
+            }
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { ChoiceRow(StockSection.entries, section) { section = it } }
+                model.quotes?.optJSONObject("source")?.let { source ->
+                    AppText(
+                        if (source.optBoolean("stale")) "Stale prices" else source.text("publishedAt").take(10),
+                        style = MaterialTheme.typography.labelSmall,
+                        color =
+                            if (source.optBoolean("stale")) MaterialTheme.colorScheme.error
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                IconButton(
+                    enabled = !model.busy,
+                    onClick = {
+                        history.clearFailures()
+                        refreshRevision++
+                        model.loadMarket(true)
+                    },
+                ) {
+                    AppIcon(Icons.Outlined.Refresh, "Refresh prices")
+                }
+            }
+        }
 
         if (section == StockSection.SHARES) {
             if (!model.isGuest) {
@@ -104,19 +147,24 @@ fun StocksScreen(model: PortfolioModel, openShare: (JsonRecord) -> Unit) {
                     SecondaryScrollableTabRow(
                         selectedTabIndex = pager.currentPage,
                         edgePadding = 0.dp,
-                        divider = {}) {
+                        divider = {},
+                    ) {
                         watchlist.forEachIndexed { index, (symbol, _) ->
                             Tab(
                                 selected = pager.currentPage == index,
                                 onClick = { selectCompany(symbol) },
-                                text = { AppText(symbol) })
+                                text = { AppText(symbol) },
+                            )
                         }
                     }
                 }
                 item {
                     HorizontalPager(
-                        state = pager, key = { watchlist[it].first }, pageSpacing = 12.dp,
-                        verticalAlignment = Alignment.Top, modifier = Modifier.fillMaxWidth()
+                        state = pager,
+                        key = { watchlist[it].first },
+                        pageSpacing = 12.dp,
+                        verticalAlignment = Alignment.Top,
+                        modifier = Modifier.fillMaxWidth(),
                     ) { page ->
                         val (symbol, name) = watchlist[page]
                         val key = "$symbol/${period.name.lowercase()}"
@@ -127,45 +175,66 @@ fun StocksScreen(model: PortfolioModel, openShare: (JsonRecord) -> Unit) {
                             model.quotes,
                             histories[key],
                             failedHistories[key] == true,
-                            loading = loadingRevisions.containsKey(key) || histories[key] == null && failedHistories[key] != true,
+                            loading =
+                                loadingRevisions.containsKey(key) ||
+                                    histories[key] == null && failedHistories[key] != true,
                             period = period,
                             onPeriod = { period = it },
-                            onRetry = { history.clearFailure(symbol, period.name.lowercase()); refreshRevision++ })
+                            onRetry = {
+                                history.clearFailure(symbol, period.name.lowercase())
+                                refreshRevision++
+                            },
+                        )
                     }
                 }
                 item {
                     Row(
                         Modifier.fillMaxWidth().semantics {
-                            contentDescription =
-                                localized("Company ${pager.currentPage + 1} of ${watchlist.size}")
+                            contentDescription = localized("Company ${pager.currentPage + 1} of ${watchlist.size}")
                         },
-                        horizontalArrangement = Arrangement.spacedBy(
-                            6.dp,
-                            Alignment.CenterHorizontally
-                        )
+                        horizontalArrangement =
+                            Arrangement.spacedBy(
+                                6.dp,
+                                Alignment.CenterHorizontally,
+                            ),
                     ) {
                         watchlist.indices.forEach { page ->
                             Surface(
                                 Modifier.size(
                                     width = if (page == pager.currentPage) 16.dp else 5.dp,
-                                    height = 5.dp
+                                    height = 5.dp,
                                 ),
                                 shape = MaterialTheme.shapes.small,
-                                color = if (page == pager.currentPage) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                                color =
+                                    if (page == pager.currentPage) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.outlineVariant,
                             ) {}
                         }
                     }
                 }
             }
             val positions = model.portfolio.valuedShares(Today, model.quotes)
-            item { AppText("Your holdings", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
-            if (positions.isEmpty() && !model.busy) item {
-                EmptyState("No active share holdings", EmptyArtwork.SHARES, compact = true)
+            item {
+                AppText("Your holdings", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             }
+            if (positions.isEmpty() && !model.busy)
+                item {
+                    EmptyState("No active share holdings", EmptyArtwork.SHARES, compact = true)
+                }
             items(positions) { valuation ->
-                ShareHoldingCard(valuation,
-                    name = watchlist.firstOrNull { it.first == valuation.position.ticker }?.second ?: valuation.position.ticker,
-                    onClick = { openShare(JsonRecord().put("ticker", valuation.position.ticker).put("currency", valuation.position.currency)) })
+                ShareHoldingCard(
+                    valuation,
+                    name =
+                        watchlist.firstOrNull { it.first == valuation.position.ticker }?.second
+                            ?: valuation.position.ticker,
+                    onClick = {
+                        openShare(
+                            JsonRecord()
+                                .put("ticker", valuation.position.ticker)
+                                .put("currency", valuation.position.currency),
+                        )
+                    },
+                )
             }
             item { AppText("Watchlist", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
             items(watchlist) { (symbol, name) ->
@@ -174,40 +243,96 @@ fun StocksScreen(model: PortfolioModel, openShare: (JsonRecord) -> Unit) {
                     headlineContent = { AppText(symbol, fontWeight = FontWeight.Bold) },
                     leadingContent = { InvestmentLogo(ticker = symbol) },
                     supportingContent = { AppText(name) },
-                    trailingContent = { Column(horizontalAlignment = Alignment.End) {
-                        FinancialText(quote?.let { money(it.optDouble("closing")) } ?: "—", fontWeight = FontWeight.SemiBold)
-                        if (quote != null && quote.optDouble("previous", 0.0) > 0) {
-                            val change = (quote.optDouble("closing") - quote.optDouble("previous")) / quote.optDouble("previous")
-                            FinancialText((if (change > 0) "+" else "") + percent(change), style = MaterialTheme.typography.labelSmall, color = if (change < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+                    trailingContent = {
+                        Column(horizontalAlignment = Alignment.End) {
+                            FinancialText(
+                                quote?.let { money(it.optDouble("closing")) } ?: "—",
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            if (quote != null && quote.optDouble("previous", 0.0) > 0) {
+                                val change =
+                                    (quote.optDouble("closing") - quote.optDouble("previous")) /
+                                        quote.optDouble("previous")
+                                FinancialText(
+                                    (if (change > 0) "+" else "") + percent(change),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color =
+                                        if (change < 0) MaterialTheme.colorScheme.error
+                                        else MaterialTheme.colorScheme.primary,
+                                )
+                            }
                         }
-                    } },
-                    modifier = Modifier.clickable { openShare(JsonRecord().put("ticker", symbol).put("currency", "RWF").put("securityName", name)) },
-                    colors = ListItemDefaults.colors(containerColor = if (ticker == symbol) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.background)
+                    },
+                    modifier =
+                        Modifier.clickable {
+                            openShare(
+                                JsonRecord().put("ticker", symbol).put("currency", "RWF").put("securityName", name),
+                            )
+                        },
+                    colors =
+                        ListItemDefaults.colors(
+                            containerColor =
+                                if (ticker == symbol) MaterialTheme.colorScheme.secondaryContainer
+                                else MaterialTheme.colorScheme.background,
+                        ),
                 )
             }
-            item { AppText("Closing prices · excludes dividends and selling fees", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        } else {
-            if (model.market?.rows("outstanding").orEmpty().isNotEmpty()) item { Field("Search bond or ISIN", search, { search = it }) }
-            val rows = model.market?.rows("outstanding").orEmpty().filter { it.text("bond").contains(search, true) || it.text("code").contains(search, true) }.sortedByDescending { it.optDouble("strategyScore", 0.0) }
-            if (rows.isEmpty()) item {
-                if (model.busy || model.marketLoading) LoadingState()
-                else if (search.isNotBlank()) EmptyState("No matches", EmptyArtwork.SEARCH, actionLabel = "Clear search", onAction = { search = "" })
-                else EmptyState("No bond prices yet", EmptyArtwork.BONDS, actionLabel = "Refresh", onAction = { model.loadMarket(refresh = true) })
+            item {
+                AppText(
+                    "Closing prices · excludes dividends and selling fees",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
-            items(rows) { bond -> Panel {
-                AppText(bond.text("bond"), fontWeight = FontWeight.Bold)
-                AppText(bond.text("code"), style = MaterialTheme.typography.labelSmall)
-                Fact("Coupon", bond.text("couponRate")); Fact("Maturity", bond.text("maturityDate"))
-                Fact("YTM", bond.text("yieldToMaturity")); Fact("Price", bond.text("closingPrice"))
-            } }
+        } else {
+            if (model.market?.rows("outstanding").orEmpty().isNotEmpty())
+                item { Field("Search bond or ISIN", search, { search = it }) }
+            val rows =
+                model.market
+                    ?.rows("outstanding")
+                    .orEmpty()
+                    .filter { it.text("bond").contains(search, true) || it.text("code").contains(search, true) }
+                    .sortedByDescending { it.optDouble("strategyScore", 0.0) }
+            if (rows.isEmpty())
+                item {
+                    if (model.busy || model.marketLoading) LoadingState()
+                    else if (search.isNotBlank())
+                        EmptyState(
+                            "No matches",
+                            EmptyArtwork.SEARCH,
+                            actionLabel = "Clear search",
+                            onAction = { search = "" },
+                        )
+                    else
+                        EmptyState(
+                            "No bond prices yet",
+                            EmptyArtwork.BONDS,
+                            actionLabel = "Refresh",
+                            onAction = { model.loadMarket(refresh = true) },
+                        )
+                }
+            items(rows) { bond ->
+                Panel {
+                    AppText(bond.text("bond"), fontWeight = FontWeight.Bold)
+                    AppText(bond.text("code"), style = MaterialTheme.typography.labelSmall)
+                    Fact("Coupon", bond.text("couponRate"))
+                    Fact("Maturity", bond.text("maturityDate"))
+                    Fact("YTM", bond.text("yieldToMaturity"))
+                    Fact("Price", bond.text("closingPrice"))
+                }
+            }
         }
     }
 }
+
 @Composable
 fun HistoryGraph(values: List<Double>, title: String = "Saved closing prices") {
     Panel {
         AppText(title, fontWeight = FontWeight.Bold)
         InvestmentChart(values)
-        FinancialText("${money(values.minOrNull() ?: 0.0)} – ${money(values.maxOrNull() ?: 0.0)}", style = MaterialTheme.typography.bodySmall)
+        FinancialText(
+            "${money(values.minOrNull() ?: 0.0)} – ${money(values.maxOrNull() ?: 0.0)}",
+            style = MaterialTheme.typography.bodySmall,
+        )
     }
 }

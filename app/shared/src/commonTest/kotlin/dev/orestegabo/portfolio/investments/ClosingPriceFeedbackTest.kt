@@ -3,7 +3,8 @@ package dev.orestegabo.portfolio.investments
 import kotlin.test.*
 
 class ClosingPriceFeedbackTest {
-    @Test fun loadingAndRefreshingAreDistinctAndRetainedPricesAreNotPresentedAsFreshAfterFailure() {
+    @Test
+    fun loadingAndRefreshingAreDistinctAndRetainedPricesAreNotPresentedAsFreshAfterFailure() {
         assertEquals("Loading closing prices…", closingPriceFeedback(false, true, false))
         assertEquals("Updating closing prices…", closingPriceFeedback(true, true, true))
         assertEquals("Closing prices unavailable.", closingPriceFeedback(false, false, true))

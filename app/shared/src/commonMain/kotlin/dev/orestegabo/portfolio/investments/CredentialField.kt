@@ -54,41 +54,47 @@ internal fun CredentialField(
     OutlinedTextField(
         value = value,
         onValueChange = change,
-        modifier = Modifier.fillMaxWidth()
-            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
-            .then(if (content != null) Modifier.semantics { contentType = content } else Modifier),
+        modifier =
+            Modifier.fillMaxWidth()
+                .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+                .then(if (content != null) Modifier.semantics { contentType = content } else Modifier),
         label = { AppText(label) },
         singleLine = true,
         enabled = enabled,
         shape = RoundedCornerShape(16.dp),
         leadingIcon = { AppIcon(icon, null, Modifier.size(21.dp), tint = colours.onSurfaceVariant) },
-        trailingIcon = if (password) {
-            {
-                IconButton(onClick = { revealed = !revealed }, enabled = enabled) {
-                    AppIcon(
-                        if (revealed) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
-                        if (revealed) "Hide password" else "Show password",
-                        Modifier.size(21.dp)
-                    )
+        trailingIcon =
+            if (password) {
+                {
+                    IconButton(onClick = { revealed = !revealed }, enabled = enabled) {
+                        AppIcon(
+                            if (revealed) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                            if (revealed) "Hide password" else "Show password",
+                            Modifier.size(21.dp),
+                        )
+                    }
                 }
-            }
-        } else null,
+            } else null,
         supportingText = helper?.let { { AppText(it) } },
         visualTransformation = if (password && !revealed) PasswordVisualTransformation() else VisualTransformation.None,
-        keyboardOptions = KeyboardOptions(
-            keyboardType = if (password) KeyboardType.Password else if (input == CredentialInput.USERNAME) KeyboardType.Email else KeyboardType.Ascii,
-            autoCorrectEnabled = false,
-            capitalization = KeyboardCapitalization.None,
-            imeAction = imeAction,
-            platformImeOptions = input?.let(::credentialImeOptions)
-        ),
+        keyboardOptions =
+            KeyboardOptions(
+                keyboardType =
+                    if (password) KeyboardType.Password
+                    else if (input == CredentialInput.USERNAME) KeyboardType.Email else KeyboardType.Ascii,
+                autoCorrectEnabled = false,
+                capitalization = KeyboardCapitalization.None,
+                imeAction = imeAction,
+                platformImeOptions = input?.let(::credentialImeOptions),
+            ),
         keyboardActions = KeyboardActions(onNext = { onIme() }, onGo = { onIme() }, onDone = { onIme() }),
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedContainerColor = fill,
-            unfocusedContainerColor = fill,
-            disabledContainerColor = fill,
-            unfocusedBorderColor = colours.outline,
-            focusedBorderColor = colours.primary
-        ),
+        colors =
+            OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = fill,
+                unfocusedContainerColor = fill,
+                disabledContainerColor = fill,
+                unfocusedBorderColor = colours.outline,
+                focusedBorderColor = colours.primary,
+            ),
     )
 }

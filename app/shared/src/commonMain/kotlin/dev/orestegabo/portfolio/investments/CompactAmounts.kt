@@ -2,24 +2,31 @@ package dev.orestegabo.portfolio.investments
 
 import kotlin.math.abs
 
-/** Overview display only. Full records, inputs and calculations continue to use the original amount.
- * M/B/T use two decimal places, HALF_UP on the canonical decimal representation, with unit carry.
- * String scaling avoids overflowing integer intermediates or introducing a binary division boundary.
+/**
+ * Overview display only. Full records, inputs and calculations continue to use the original amount. M/B/T use two
+ * decimal places, HALF_UP on the canonical decimal representation, with unit carry. String scaling avoids overflowing
+ * integer intermediates or introducing a binary division boundary.
  */
 internal fun compactNumber(value: Double): String {
     if (!value.isFinite() || abs(value) < 1_000_000) return formatNumber(value)
-    var power = when {
-        abs(value) >= 1_000_000_000_000 -> 12
-        abs(value) >= 1_000_000_000 -> 9
-        else -> 6
-    }
+    var power =
+        when {
+            abs(value) >= 1_000_000_000_000 -> 12
+            abs(value) >= 1_000_000_000 -> 9
+            else -> 6
+        }
     var hundredths = compactHundredths(value, power)
     if (power < 12 && hundredths == "100000") {
         power += 3
         hundredths = compactHundredths(value, power)
     }
     val decimal = if (AppLanguage.code == "fr") "," else "."
-    val suffix = when (power) { 6 -> "M"; 9 -> "B"; else -> "T" }
+    val suffix =
+        when (power) {
+            6 -> "M"
+            9 -> "B"
+            else -> "T"
+        }
     return (if (value < 0) "−" else "") + hundredths.dropLast(2) + decimal + hundredths.takeLast(2) + suffix
 }
 

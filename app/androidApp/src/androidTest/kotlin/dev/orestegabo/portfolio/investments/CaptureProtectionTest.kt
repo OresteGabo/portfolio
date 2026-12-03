@@ -14,28 +14,39 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class CaptureProtectionTest {
-    @Test fun unavailableCaptureLayerBlocksCapturesWithoutForcingNumbersHidden() {
+    @Test
+    fun unavailableCaptureLayerBlocksCapturesWithoutForcingNumbersHidden() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val prefs = instrumentation.targetContext.getSharedPreferences("connection", 0)
         val oldOrigin = prefs.getString("origin", null)
-        val oldCapture = if (prefs.contains("screenCaptureAllowed")) prefs.getBoolean("screenCaptureAllowed", false) else null
+        val oldCapture =
+            if (prefs.contains("screenCaptureAllowed")) prefs.getBoolean("screenCaptureAllowed", false) else null
         val server = ServerSocket(0)
         val worker = Executors.newSingleThreadExecutor()
         worker.submit {
             while (!server.isClosed) try {
                 server.accept().use { client ->
                     val reader = client.getInputStream().bufferedReader()
-                    while (!reader.readLine().isNullOrEmpty()) { }
+                    while (!reader.readLine().isNullOrEmpty()) {}
                     val body = "{\"authenticated\":false}"
-                    client.getOutputStream().write(("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${body.length}\r\nConnection: close\r\n\r\n$body").toByteArray())
+                    client
+                        .getOutputStream()
+                        .write(
+                            ("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${body.length}\r\nConnection: close\r\n\r\n$body")
+                                .toByteArray(),
+                        )
                 }
-            } catch (_: Exception) { if (!server.isClosed) throw AssertionError("Synthetic API failed") }
+            } catch (_: Exception) {
+                if (!server.isClosed) throw AssertionError("Synthetic API failed")
+            }
         }
         fun awaitFlag(scenario: ActivityScenario<MainActivity>, secure: Boolean) {
             val deadline = System.currentTimeMillis() + 5000
             while (System.currentTimeMillis() < deadline) {
                 var actual = !secure
-                scenario.onActivity { actual = it.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0 }
+                scenario.onActivity {
+                    actual = it.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0
+                }
                 if (actual == secure) return
                 Thread.sleep(30)
             }
@@ -55,7 +66,13 @@ class CaptureProtectionTest {
             fail("System screenshot did not match expected protected/unprotected content")
         }
         try {
-            assertTrue(prefs.edit().putString("origin", "http://127.0.0.1:${server.localPort}").remove("screenCaptureAllowed").commit())
+            assertTrue(
+                prefs
+                    .edit()
+                    .putString("origin", "http://127.0.0.1:${server.localPort}")
+                    .remove("screenCaptureAllowed")
+                    .commit(),
+            )
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 awaitFlag(scenario, false)
                 scenario.onActivity { ExperimentalCaptureBackdrop.detach() }
@@ -64,7 +81,9 @@ class CaptureProtectionTest {
                 scenario.onActivity { activity ->
                     activity.window.decorView.setBackgroundColor(Color.MAGENTA)
                     activity.findViewById<android.view.View>(android.R.id.content).setBackgroundColor(Color.MAGENTA)
-                    activity.setContent { NativePrivacyCover(protectCaptures = protect.value, protectDocument = document.value) }
+                    activity.setContent {
+                        NativePrivacyCover(protectCaptures = protect.value, protectDocument = document.value)
+                    }
                 }
                 awaitFlag(scenario, true)
                 assertFalse(captureProtectionRequiresMaskedNumbers)
@@ -93,9 +112,11 @@ class CaptureProtectionTest {
         } finally {
             val edit = prefs.edit()
             if (oldOrigin == null) edit.remove("origin") else edit.putString("origin", oldOrigin)
-            if (oldCapture == null) edit.remove("screenCaptureAllowed") else edit.putBoolean("screenCaptureAllowed", oldCapture)
+            if (oldCapture == null) edit.remove("screenCaptureAllowed")
+            else edit.putBoolean("screenCaptureAllowed", oldCapture)
             edit.commit()
-            server.close(); worker.shutdownNow()
+            server.close()
+            worker.shutdownNow()
         }
     }
 }

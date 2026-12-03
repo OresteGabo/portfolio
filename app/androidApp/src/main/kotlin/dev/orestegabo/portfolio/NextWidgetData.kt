@@ -1,11 +1,15 @@
 package dev.orestegabo.portfolio
 
-import org.json.JSONObject
 import java.time.LocalDate
+import org.json.JSONObject
 
 internal data class NextWidgetEvent(
-    val key: String, val title: String, val status: String, val date: LocalDate,
-    val detail: String, val priority: Int = 2,
+    val key: String,
+    val title: String,
+    val status: String,
+    val date: LocalDate,
+    val detail: String,
+    val priority: Int = 2,
 )
 
 /** Pure selection: prioritize an active subscription/form, then the nearest dated event. */
@@ -21,17 +25,24 @@ internal fun nextWidgetEvents(snapshot: JSONObject, today: LocalDate, french: Bo
         if (close < open || close < today) continue
         val active = today >= open
         val form = issue.optBoolean("form") && today >= close.withDayOfMonth(1)
-        val status = when {
-            active && today == close -> text("Closing today", "Clôture aujourd’hui")
-            active -> text("Subscriptions open", "Souscription ouverte")
-            form -> text("Form available", "Formulaire disponible")
-            else -> text("Next subscription", "Prochaine souscription")
-        }
+        val status =
+            when {
+                active && today == close -> text("Closing today", "Clôture aujourd’hui")
+                active -> text("Subscriptions open", "Souscription ouverte")
+                form -> text("Form available", "Formulaire disponible")
+                else -> text("Next subscription", "Prochaine souscription")
+            }
         val detail = if (active) text("Closes", "Clôture") else text("Opens", "Ouverture")
-        candidates += NextWidgetEvent("issue:${issue.optString("id")}", issue.optString("title"), status,
-            if (active) close else open,
-            "$detail · ${if (active) close.year else open.year}" + if (issue.optBoolean("reminder")) text(" · Reminder set", " · Rappel activé") else "",
-            if (active) 0 else if (form) 1 else 2)
+        candidates +=
+            NextWidgetEvent(
+                "issue:${issue.optString("id")}",
+                issue.optString("title"),
+                status,
+                if (active) close else open,
+                "$detail · ${if (active) close.year else open.year}" +
+                    if (issue.optBoolean("reminder")) text(" · Reminder set", " · Rappel activé") else "",
+                if (active) 0 else if (form) 1 else 2,
+            )
     }
     val payments = snapshot.optJSONArray("payments")
     for (i in 0 until (payments?.length() ?: 0)) {
@@ -39,10 +50,15 @@ internal fun nextWidgetEvents(snapshot: JSONObject, today: LocalDate, french: Bo
         val due = date(payment.optString("date")) ?: continue
         if (due < today) continue
         val maturity = payment.optString("kind") == "maturity"
-        candidates += NextWidgetEvent("payment:${payment.optString("kind")}:$due",
-            if (maturity) text("Principal repayment", "Remboursement du capital") else text("Coupon payment", "Paiement du coupon"),
-            text("Expected payment", "Paiement prévu"), due,
-            text("Estimated · ${due.year}", "Estimation · ${due.year}"))
+        candidates +=
+            NextWidgetEvent(
+                "payment:${payment.optString("kind")}:$due",
+                if (maturity) text("Principal repayment", "Remboursement du capital")
+                else text("Coupon payment", "Paiement du coupon"),
+                text("Expected payment", "Paiement prévu"),
+                due,
+                text("Estimated · ${due.year}", "Estimation · ${due.year}"),
+            )
     }
     val ordered = candidates.distinctBy { it.key }.sortedWith(compareBy({ it.priority }, { it.date }, { it.key }))
     val first = ordered.firstOrNull() ?: return emptyList()

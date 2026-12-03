@@ -3,23 +3,26 @@ package dev.orestegabo.portfolio.investments
 import android.content.Intent
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
 import org.junit.Test
-import java.io.File
 
 /** Opt-in local diagnosis; the supplied original is never bundled, logged or uploaded. */
 class BondPdfRegressionTest {
-    @Test fun suppliedConfirmationReachesValidatedReviewWithoutSaving() = runBlocking {
+    @Test
+    fun suppliedConfirmationReachesValidatedReviewWithoutSaving() = runBlocking {
         val args = InstrumentationRegistry.getArguments()
         assumeTrue("Supply a private confirmation fixture explicitly", args.getString("privateBondPdf") == "true")
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val fixture = File(context.filesDir, "bond-import-regression.pdf")
         assertTrue("Private fixture missing", fixture.isFile)
         val bytes = fixture.readBytes()
-        val scenario = ActivityScenario.launch<EngineHostActivity>(Intent(context, EngineHostActivity::class.java)
-            .putExtra("privateDocuments", true))
+        val scenario =
+            ActivityScenario.launch<EngineHostActivity>(
+                Intent(context, EngineHostActivity::class.java).putExtra("privateDocuments", true),
+            )
         lateinit var engine: LocalInvestmentEngine
         scenario.onActivity { engine = it.engine }
         try {

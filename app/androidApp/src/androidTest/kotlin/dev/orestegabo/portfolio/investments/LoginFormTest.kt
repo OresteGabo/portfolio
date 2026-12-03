@@ -1,8 +1,8 @@
 package dev.orestegabo.portfolio.investments
 
 import android.graphics.Bitmap
-import android.view.MotionEvent
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.activity.compose.setContent
@@ -10,16 +10,17 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.orestegabo.portfolio.MainActivity
-import org.junit.Assert.*
-import org.junit.Test
 import java.io.File
 import java.net.ServerSocket
 import java.util.concurrent.Executors
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
+import org.junit.Assert.*
+import org.junit.Test
 
 class LoginFormTest {
-    @Test fun conciseFormSupportsPasswordRevealInvitationModeAndTranslatedCopy() {
+    @Test
+    fun conciseFormSupportsPasswordRevealInvitationModeAndTranslatedCopy() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val prefs = instrumentation.targetContext.getSharedPreferences("connection", 0)
         val oldOrigin = prefs.getString("origin", null)
@@ -43,30 +44,50 @@ class LoginFormTest {
                     }
                     val request = CharArray(length)
                     var read = 0
-                    while (read < length) { val n = reader.read(request, read, length - read); if (n < 0) break; read += n }
+                    while (read < length) {
+                        val n = reader.read(request, read, length - read)
+                        if (n < 0) break
+                        read += n
+                    }
                     if (first.startsWith("POST ")) submissions.add(String(request, 0, read))
                     val body = """{"authenticated":false}"""
                     val status = if (first.startsWith("POST ")) "401 Unauthorized" else "200 OK"
-                    client.getOutputStream().write(("HTTP/1.1 $status\r\nContent-Type: application/json\r\nContent-Length: ${body.length}\r\nConnection: close\r\n\r\n$body").toByteArray())
+                    client
+                        .getOutputStream()
+                        .write(
+                            ("HTTP/1.1 $status\r\nContent-Type: application/json\r\nContent-Length: ${body.length}\r\nConnection: close\r\n\r\n$body")
+                                .toByteArray(),
+                        )
                 }
-            } catch (_: Exception) { }
+            } catch (_: Exception) {}
         }
-        val settings = object : ServerSettings {
-            override fun readOrigin() = origin
-            override fun writeOrigin(origin: String) = Unit
-            override fun readLanguage() = "en"
-            override fun writeLanguage(language: String) = Unit
-            override fun readScreenCaptureAllowed() = true
-        }
-        val vault = object : SecureSignIn {
-            override val available = true
-            override val unlockLabel = "Fingerprint"
-            override fun hasSaved(origin: String) = false
-            override suspend fun read(origin: String): String? = null
-            override suspend fun save(origin: String, value: String) = true
-            override fun delete(origin: String) = Unit
-            override fun lock() = Unit
-        }
+        val settings =
+            object : ServerSettings {
+                override fun readOrigin() = origin
+
+                override fun writeOrigin(origin: String) = Unit
+
+                override fun readLanguage() = "en"
+
+                override fun writeLanguage(language: String) = Unit
+
+                override fun readScreenCaptureAllowed() = true
+            }
+        val vault =
+            object : SecureSignIn {
+                override val available = true
+                override val unlockLabel = "Fingerprint"
+
+                override fun hasSaved(origin: String) = false
+
+                override suspend fun read(origin: String): String? = null
+
+                override suspend fun save(origin: String, value: String) = true
+
+                override fun delete(origin: String) = Unit
+
+                override fun lock() = Unit
+            }
         fun nodes(): List<AccessibilityNodeInfo> {
             if (android.os.Build.VERSION.SDK_INT >= 33) instrumentation.uiAutomation.clearCache()
             val result = mutableListOf<AccessibilityNodeInfo>()
@@ -77,18 +98,29 @@ class LoginFormTest {
             instrumentation.uiAutomation.rootInActiveWindow?.let(::visit)
             return result
         }
-        fun find(label: String): AccessibilityNodeInfo? = nodes().firstOrNull {
-            it.text?.toString() == label || it.contentDescription?.toString() == label
-        }
+        fun find(label: String): AccessibilityNodeInfo? =
+            nodes().firstOrNull {
+                it.text?.toString() == label || it.contentDescription?.toString() == label
+            }
         fun await(label: String): AccessibilityNodeInfo {
             val deadline = System.currentTimeMillis() + 6000
-            while (System.currentTimeMillis() < deadline) { find(label)?.let { return it }; Thread.sleep(100) }
-            File(instrumentation.targetContext.cacheDir, "login-test-state.txt").writeText(nodes().joinToString("\n") {
-                val bounds = android.graphics.Rect().also(it::getBoundsInScreen)
-                "${it.className} text=${it.text} desc=${it.contentDescription} clickable=${it.isClickable} enabled=${it.isEnabled} bounds=$bounds"
-            })
+            while (System.currentTimeMillis() < deadline) {
+                find(label)?.let {
+                    return it
+                }
+                Thread.sleep(100)
+            }
+            File(instrumentation.targetContext.cacheDir, "login-test-state.txt")
+                .writeText(
+                    nodes().joinToString("\n") {
+                        val bounds = android.graphics.Rect().also(it::getBoundsInScreen)
+                        "${it.className} text=${it.text} desc=${it.contentDescription} clickable=${it.isClickable} enabled=${it.isEnabled} bounds=$bounds"
+                    },
+                )
             instrumentation.uiAutomation.takeScreenshot()?.let { bitmap ->
-                File(instrumentation.targetContext.cacheDir, "login-test-state.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                File(instrumentation.targetContext.cacheDir, "login-test-state.png").outputStream().use {
+                    bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
+                }
                 bitmap.recycle()
             }
             throw AssertionError("Missing login control: $label")
@@ -97,24 +129,39 @@ class LoginFormTest {
             val bounds = android.graphics.Rect().also(node::getBoundsInScreen)
             val downTime = android.os.SystemClock.uptimeMillis()
             listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP).forEach { action ->
-                MotionEvent.obtain(downTime, android.os.SystemClock.uptimeMillis(), action,
-                    bounds.exactCenterX(), bounds.exactCenterY(), 0).also {
-                    instrumentation.sendPointerSync(it); it.recycle()
-                }
+                MotionEvent.obtain(
+                        downTime,
+                        android.os.SystemClock.uptimeMillis(),
+                        action,
+                        bounds.exactCenterX(),
+                        bounds.exactCenterY(),
+                        0,
+                    )
+                    .also {
+                        instrumentation.sendPointerSync(it)
+                        it.recycle()
+                    }
             }
-            instrumentation.waitForIdleSync(); Thread.sleep(250)
+            instrumentation.waitForIdleSync()
+            Thread.sleep(250)
         }
-        fun click(label: String) { tap(await(label)) }
+        fun click(label: String) {
+            tap(await(label))
+        }
         fun edit(node: AccessibilityNodeInfo, value: String) {
             tap(node)
             instrumentation.sendStringSync(value)
-            instrumentation.waitForIdleSync(); Thread.sleep(200)
+            instrumentation.waitForIdleSync()
+            Thread.sleep(200)
             instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
-            instrumentation.waitForIdleSync(); Thread.sleep(250)
+            instrumentation.waitForIdleSync()
+            Thread.sleep(250)
         }
         fun screenshot(name: String) {
             instrumentation.uiAutomation.takeScreenshot()?.let { bitmap ->
-                File(instrumentation.targetContext.cacheDir, name).outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                File(instrumentation.targetContext.cacheDir, name).outputStream().use {
+                    bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
+                }
                 bitmap.recycle()
             }
         }
@@ -125,17 +172,21 @@ class LoginFormTest {
                 scenario.onActivity { activity ->
                     activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                     // Keep synthetic test credentials out of the user's actual password provider.
-                    activity.window.decorView.importantForAutofill = android.view.View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
+                    activity.window.decorView.importantForAutofill =
+                        android.view.View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
                     model = PortfolioModel(settings, assets = { "[]".encodeToByteArray() }, vault = vault)
                     activity.viewModelStore.put("login-form-test", model)
                     AppLanguage.initialize(settings)
                     activity.setContent {
-                        CompositionLocalProvider(LocalNativeActions provides rememberNativeActions()) { InvestmentApp(model) }
+                        CompositionLocalProvider(LocalNativeActions provides rememberNativeActions()) {
+                            InvestmentApp(model)
+                        }
                         NativePrivacyCover(false)
                     }
                 }
                 await("Welcome back")
-                assertNull(find("Investment journal")); assertNull(find("Your investment journal"))
+                assertNull(find("Investment journal"))
+                assertNull(find("Your investment journal"))
                 assertEquals(2, nodes().count { it.isEditable })
                 screenshot("login-refined-en.png")
                 edit(nodes().first { it.isEditable }, "demo@example.test")
@@ -151,12 +202,16 @@ class LoginFormTest {
                 val revealedFrame = checkNotNull(instrumentation.uiAutomation.takeScreenshot())
                 val density = instrumentation.targetContext.resources.displayMetrics.density
                 var changedTextPixels = 0
-                for (y in passwordBounds.top + (24 * density).toInt() until passwordBounds.bottom - (8 * density).toInt()) {
-                    for (x in passwordBounds.left + (64 * density).toInt() until passwordBounds.right - (64 * density).toInt()) {
+                for (y in
+                    passwordBounds.top + (24 * density).toInt() until passwordBounds.bottom - (8 * density).toInt()) {
+                    for (x in
+                        passwordBounds.left + (64 * density).toInt() until
+                            passwordBounds.right - (64 * density).toInt()) {
                         if (maskedFrame.getPixel(x, y) != revealedFrame.getPixel(x, y)) changedTextPixels++
                     }
                 }
-                maskedFrame.recycle(); revealedFrame.recycle()
+                maskedFrame.recycle()
+                revealedFrame.recycle()
                 assertTrue("Reveal must change the displayed password text", changedTextPixels > 200)
                 click("Hide password")
                 assertTrue(nodes().any { it.isEditable && it.isPassword })
@@ -178,10 +233,15 @@ class LoginFormTest {
             }
         } finally {
             AppLanguage.select(oldLanguage)
-            prefs.edit().apply { if (oldOrigin == null) remove("origin") else putString("origin", oldOrigin)
-                putBoolean("onboardingCompleted", oldIntroduction)
-            }.commit()
-            server.close(); worker.shutdownNow()
+            prefs
+                .edit()
+                .apply {
+                    if (oldOrigin == null) remove("origin") else putString("origin", oldOrigin)
+                    putBoolean("onboardingCompleted", oldIntroduction)
+                }
+                .commit()
+            server.close()
+            worker.shutdownNow()
         }
     }
 }

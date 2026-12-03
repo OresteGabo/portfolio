@@ -30,10 +30,13 @@ internal fun rememberOnboardingMotion(active: Boolean, durationMillis: Int): Flo
             progress.snapTo(0f)
             lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 delay(180)
-                progress.animateTo(1f, tween(
-                    durationMillis = ((1f - progress.value) * durationMillis).toInt().coerceAtLeast(1),
-                    easing = LinearEasing,
-                ))
+                progress.animateTo(
+                    1f,
+                    tween(
+                        durationMillis = ((1f - progress.value) * durationMillis).toInt().coerceAtLeast(1),
+                        easing = LinearEasing,
+                    ),
+                )
                 awaitCancellation()
             }
         }

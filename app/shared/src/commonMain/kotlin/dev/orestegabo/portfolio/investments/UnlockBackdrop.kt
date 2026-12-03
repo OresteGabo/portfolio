@@ -23,9 +23,12 @@ internal fun UnlockBackdrop(modifier: Modifier = Modifier) {
     // Sparse, deliberately asymmetric placement keeps the central reading column quiet.
     val motifs = remember {
         listOf(
-            Triple(.01f, .12f, 92f), Triple(.97f, .28f, 124f),
-            Triple(-.04f, .49f, 148f), Triple(1.03f, .68f, 100f),
-            Triple(.06f, .92f, 116f), Triple(.88f, 1.01f, 156f),
+            Triple(.01f, .12f, 92f),
+            Triple(.97f, .28f, 124f),
+            Triple(-.04f, .49f, 148f),
+            Triple(1.03f, .68f, 100f),
+            Triple(.06f, .92f, 116f),
+            Triple(.88f, 1.01f, 156f),
         )
     }
     Canvas(modifier.clipToBounds().clearAndSetSemantics {}) {

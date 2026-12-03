@@ -1,5 +1,5 @@
-import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import java.util.Properties
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.androidApplication)
@@ -10,34 +10,51 @@ plugins {
 if (file("google-services.json").exists()) apply(plugin = "com.google.gms.google-services")
 
 // One checked-in version for both stores. Credentials are environment-only.
-val releaseVersion = Properties().apply {
-    rootProject.file("Version.xcconfig").inputStream().use { load(it) }
-}
+val releaseVersion =
+    Properties().apply {
+        rootProject.file("Version.xcconfig").inputStream().use { load(it) }
+    }
 val appVersionName = releaseVersion.getProperty("MARKETING_VERSION").trim()
 val appVersionCode = releaseVersion.getProperty("CURRENT_PROJECT_VERSION").trim().toInt()
+
 require(appVersionName.matches(Regex("[0-9]+\\.[0-9]+(?:\\.[0-9]+)?"))) { "Invalid MARKETING_VERSION" }
+
 require(appVersionCode in 1..2_100_000_000) { "Invalid CURRENT_PROJECT_VERSION" }
-val signingNames = listOf("STRUCT_UPLOAD_STORE_FILE", "STRUCT_UPLOAD_STORE_PASSWORD", "STRUCT_UPLOAD_KEY_ALIAS", "STRUCT_UPLOAD_KEY_PASSWORD")
+
+val signingNames =
+    listOf(
+        "STRUCT_UPLOAD_STORE_FILE",
+        "STRUCT_UPLOAD_STORE_PASSWORD",
+        "STRUCT_UPLOAD_KEY_ALIAS",
+        "STRUCT_UPLOAD_KEY_PASSWORD",
+    )
 val uploadSigning = signingNames.associateWith { providers.environmentVariable(it).orNull }
 val hasUploadSigning = uploadSigning.values.all { !it.isNullOrBlank() }
+
 require(uploadSigning.values.all { it.isNullOrBlank() } || hasUploadSigning) {
     "Supply all four STRUCT_UPLOAD_* signing variables, or none."
 }
+
 val requireReleaseSigning = providers.gradleProperty("requireReleaseSigning").map { it.toBooleanStrict() }.orElse(false)
-val validateBetaSigning = tasks.register("validateBetaSigning") {
-    doLast {
-        check(hasUploadSigning) { "A beta artifact requires all four STRUCT_UPLOAD_* signing variables." }
+val validateBetaSigning =
+    tasks.register("validateBetaSigning") {
+        doLast {
+            check(hasUploadSigning) { "A beta artifact requires all four STRUCT_UPLOAD_* signing variables." }
+        }
     }
-}
-tasks.matching { it.name == "preReleaseBuild" }.configureEach {
-    if (requireReleaseSigning.get()) dependsOn(validateBetaSigning)
-}
+
+tasks
+    .matching { it.name == "preReleaseBuild" }
+    .configureEach {
+        if (requireReleaseSigning.get()) dependsOn(validateBetaSigning)
+    }
 
 kotlin {
     compilerOptions {
         jvmTarget = JvmTarget.JVM_11
     }
 }
+
 dependencies {
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.messaging)
@@ -91,17 +108,22 @@ android {
         }
     }
     signingConfigs {
-        if (hasUploadSigning) create("upload") {
-            storeFile = file(uploadSigning.getValue("STRUCT_UPLOAD_STORE_FILE")!!)
-            storePassword = uploadSigning.getValue("STRUCT_UPLOAD_STORE_PASSWORD")
-            keyAlias = uploadSigning.getValue("STRUCT_UPLOAD_KEY_ALIAS")
-            keyPassword = uploadSigning.getValue("STRUCT_UPLOAD_KEY_PASSWORD")
-        }
+        if (hasUploadSigning)
+            create("upload") {
+                storeFile = file(uploadSigning.getValue("STRUCT_UPLOAD_STORE_FILE")!!)
+                storePassword = uploadSigning.getValue("STRUCT_UPLOAD_STORE_PASSWORD")
+                keyAlias = uploadSigning.getValue("STRUCT_UPLOAD_KEY_ALIAS")
+                keyPassword = uploadSigning.getValue("STRUCT_UPLOAD_KEY_PASSWORD")
+            }
     }
     buildTypes {
         debug {
             val origin = providers.gradleProperty("developmentApiOrigin").orElse("").get()
-            buildConfigField("String", "DEVELOPMENT_API_ORIGIN", "\"${origin.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
+            buildConfigField(
+                "String",
+                "DEVELOPMENT_API_ORIGIN",
+                "\"${origin.replace("\\", "\\\\").replace("\"", "\\\"")}\"",
+            )
         }
         release {
             if (hasUploadSigning) signingConfig = signingConfigs.getByName("upload")
@@ -110,7 +132,7 @@ android {
             isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro"
+                "proguard-rules.pro",
             )
         }
     }

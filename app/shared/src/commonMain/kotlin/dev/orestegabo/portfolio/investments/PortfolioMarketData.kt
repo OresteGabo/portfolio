@@ -1,23 +1,25 @@
 package dev.orestegabo.portfolio.investments
 
+import androidx.compose.runtime.*
 import dev.orestegabo.portfolio.network.ApiException
 import dev.orestegabo.portfolio.network.PortfolioDataApi
-
-import androidx.compose.runtime.*
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlin.time.Clock
-import kotlin.time.Instant
-import kotlin.time.Duration.Companion.minutes
-import kotlin.time.TimeMark
-import kotlin.time.TimeSource
 
 /** Optional quote enrichment and market-board caching; never owns session or portfolio records. */
-internal class PortfolioMarketData(private val currentApi: () -> PortfolioDataApi, private val clock: TimeSource,
-    settings: ServerSettings, private val now: () -> Instant = { Clock.System.now() },
+internal class PortfolioMarketData(
+    private val currentApi: () -> PortfolioDataApi,
+    private val clock: TimeSource,
+    settings: ServerSettings,
+    private val now: () -> Instant = { Clock.System.now() },
 ) {
     private val cache = EquityQuoteCache(settings)
     private var account: String? = null
@@ -29,16 +31,26 @@ internal class PortfolioMarketData(private val currentApi: () -> PortfolioDataAp
         if (this.account == account) return
         clear()
         this.account = account
-        if (account != null) cache.read(account, now())?.let {
-            quotes = it.quotes
-            quoteCheckedAt = it.receivedAt
-        }
+        if (account != null)
+            cache.read(account, now())?.let {
+                quotes = it.quotes
+                quoteCheckedAt = it.receivedAt
+            }
     }
-    private val api get() = currentApi()
+
+    private val api
+        get() = currentApi()
+
     private var marketLoadedAt: TimeMark? = null
-    var market by mutableStateOf<JsonRecord?>(null); private set
-    var quotes by mutableStateOf<JsonRecord?>(null); private set
-    var quoteRefreshFailed by mutableStateOf(false); private set
+    var market by mutableStateOf<JsonRecord?>(null)
+        private set
+
+    var quotes by mutableStateOf<JsonRecord?>(null)
+        private set
+
+    var quoteRefreshFailed by mutableStateOf(false)
+        private set
+
     // Prices enrich the saved snapshot. An optional quote failure must not hide saved purchases.
     suspend fun refreshEquityQuotes(refresh: Boolean = false) = quoteMutex.withLock {
         val token = generation
@@ -59,8 +71,9 @@ internal class PortfolioMarketData(private val currentApi: () -> PortfolioDataAp
             quoteCheckedAt = now()
             quoteRefreshFailed = valid.getJSONObject("source").optBoolean("stale")
             if (scope != null) cache.write(scope, valid, now())
-        } catch (failure: CancellationException) { throw failure }
-        catch (failure: Exception) {
+        } catch (failure: CancellationException) {
+            throw failure
+        } catch (failure: Exception) {
             if (token != generation) return@withLock
             if (failure is ApiException && failure.status == 401) throw failure
             quoteRefreshFailed = true
@@ -72,7 +85,8 @@ internal class PortfolioMarketData(private val currentApi: () -> PortfolioDataAp
         private set
 
     suspend fun prefetch(refresh: Boolean = false) = marketMutex.withLock {
-        if (!refresh && marketLoadedAt?.elapsedNow()?.inWholeMilliseconds?.let { it < DATA_CACHE_MILLIS } == true) return@withLock
+        if (!refresh && marketLoadedAt?.elapsedNow()?.inWholeMilliseconds?.let { it < DATA_CACHE_MILLIS } == true)
+            return@withLock
         val token = generation
         marketLoading = true
         try {
@@ -83,10 +97,13 @@ internal class PortfolioMarketData(private val currentApi: () -> PortfolioDataAp
                     val latest = api.request("/api/bonds/rse/market" + if (refresh) "?refresh=1" else "")
                     if (token == generation) market = latest
                 }
-                prices.await(); board.await()
+                prices.await()
+                board.await()
             }
             if (token == generation) marketLoadedAt = clock.markNow()
-        } finally { if (token == generation) marketLoading = false }
+        } finally {
+            if (token == generation) marketLoading = false
+        }
     }
 
     suspend fun equityHistory(symbol: String, period: String): JsonRecord =
@@ -101,9 +118,19 @@ internal class PortfolioMarketData(private val currentApi: () -> PortfolioDataAp
             quoteRefreshFailed = true
         }
     }
-    fun invalidate() { marketLoadedAt = null; quoteCheckedAt = null }
+
+    fun invalidate() {
+        marketLoadedAt = null
+        quoteCheckedAt = null
+    }
+
     fun clear() {
-        generation++; account = null; invalidate()
-        market = null; quotes = null; quoteRefreshFailed = false; marketLoading = false
+        generation++
+        account = null
+        invalidate()
+        market = null
+        quotes = null
+        quoteRefreshFailed = false
+        marketLoading = false
     }
 }

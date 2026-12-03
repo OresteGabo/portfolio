@@ -1,9 +1,5 @@
 package dev.orestegabo.portfolio
 
-import dev.orestegabo.portfolio.network.allowsDevelopmentHttp
-
-import dev.orestegabo.portfolio.design.StructColors
-
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
@@ -18,11 +14,16 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
+import dev.orestegabo.portfolio.design.StructColors
 import dev.orestegabo.portfolio.investments.*
+import dev.orestegabo.portfolio.network.allowsDevelopmentHttp
 
 @Composable
 fun App() {
-    remember { if (allowsDevelopmentHttp) UnlockPerformance.enabled = true; true }
+    remember {
+        if (allowsDevelopmentHttp) UnlockPerformance.enabled = true
+        true
+    }
     val settings = rememberServerSettings()
     remember(settings) { AppLanguage.initialize(settings) }
     val systemLanguage = platformSystemLanguage()
@@ -37,22 +38,47 @@ fun App() {
     remember(version) {
         NativePushBridge.deviceModel = securityDeviceModel()
         NativePushBridge.osVersion = issueReportPlatform()
-        NativePushBridge.appVersion = version?.let { it.name + (it.build?.let { build -> " ($build)" } ?: "") }.orEmpty()
+        NativePushBridge.appVersion =
+            version?.let { it.name + (it.build?.let { build -> " ($build)" } ?: "") }.orEmpty()
         true
     }
     val model = viewModel {
         val timing = UnlockPerformance.begin("viewmodel_initialization")
-        PortfolioModel(settings, guestMarketData = guestMarketData, guestRepository = guestRepository, deferAccountStartup = !settings.readOnboardingCompleted(), vault = vault, initialOrigin = developmentApiOrigin()).also { timing?.end() }
+        PortfolioModel(
+                settings,
+                guestMarketData = guestMarketData,
+                guestRepository = guestRepository,
+                deferAccountStartup = !settings.readOnboardingCompleted(),
+                vault = vault,
+                initialOrigin = developmentApiOrigin(),
+            )
+            .also { timing?.end() }
     }
     val haptics = LocalHapticFeedback.current
-    NativePrivacyCover(protectCaptures = model.captureProtectionEnabled, protectDocument = model.documentPreview != null || model.guestImport?.previewBytes != null || model.guestMigration?.preview != null)
+    NativePrivacyCover(
+        protectCaptures = model.captureProtectionEnabled,
+        protectDocument =
+            model.documentPreview != null ||
+                model.guestImport?.previewBytes != null ||
+                model.guestMigration?.preview != null,
+    )
     var privacyCover by remember { mutableStateOf(false) }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { privacyCover = false; model.foreground() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        privacyCover = false
+        model.foreground()
+    }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { privacyCover = true }
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { model.background(systemInteraction = actions.interactingWithSystem) }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        model.background(systemInteraction = actions.interactingWithSystem)
+    }
     ShakeNumberVisibility(
-        enabled = model.shakeToHideEnabled && (model.user != null || model.isGuest) && !model.locked &&
-            !privacyCover && !actions.interactingWithSystem && !model.numbersRevealBlocked,
+        enabled =
+            model.shakeToHideEnabled &&
+                (model.user != null || model.isGuest) &&
+                !model.locked &&
+                !privacyCover &&
+                !actions.interactingWithSystem &&
+                !model.numbersRevealBlocked,
         onShake = {
             val previouslyHidden = model.numbersHidden
             model.toggleNumberVisibility()
@@ -63,16 +89,25 @@ fun App() {
             }
         },
     )
-    CompositionLocalProvider(LocalNativeActions provides actions, LocalReducedMotion provides reducedMotion, LocalSelectionFeedback provides selectionFeedback) {
+    CompositionLocalProvider(
+        LocalNativeActions provides actions,
+        LocalReducedMotion provides reducedMotion,
+        LocalSelectionFeedback provides selectionFeedback,
+    ) {
         CaptureBackdropHost(enabled = model.captureProtectionEnabled) {
             Box(Modifier.fillMaxSize()) {
-                Box(if (privacyCover) Modifier.semantics { hideFromAccessibility() } else Modifier) { InvestmentApp(model) }
-                if (privacyCover) Surface(
-                    Modifier.fillMaxSize(),
-                    color = StructColors.Brand.canvas
-                ) {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { StructMark(Modifier.size(64.dp), onDark = false) }
+                Box(if (privacyCover) Modifier.semantics { hideFromAccessibility() } else Modifier) {
+                    InvestmentApp(model)
                 }
+                if (privacyCover)
+                    Surface(
+                        Modifier.fillMaxSize(),
+                        color = StructColors.Brand.canvas,
+                    ) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            StructMark(Modifier.size(64.dp), onDark = false)
+                        }
+                    }
             }
         }
     }

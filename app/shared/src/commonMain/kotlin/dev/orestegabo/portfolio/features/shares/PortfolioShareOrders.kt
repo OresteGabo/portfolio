@@ -1,10 +1,9 @@
 package dev.orestegabo.portfolio.features.shares
 
+import androidx.compose.runtime.*
 import dev.orestegabo.portfolio.investments.JsonRecord
 import dev.orestegabo.portfolio.network.ApiException
 import dev.orestegabo.portfolio.network.PortfolioDataApi
-
-import androidx.compose.runtime.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -14,9 +13,14 @@ internal class PortfolioShareOrders(
     private val currentApi: () -> PortfolioDataApi,
     private val publishOrders: (List<JsonRecord>) -> Unit,
 ) {
-    private val api get() = currentApi()
-    var orders by mutableStateOf<List<JsonRecord>>(emptyList()); private set
-    var available by mutableStateOf(false); private set
+    private val api
+        get() = currentApi()
+
+    var orders by mutableStateOf<List<JsonRecord>>(emptyList())
+        private set
+
+    var available by mutableStateOf(false)
+        private set
 
     private var refreshGeneration = 0L
 
@@ -31,13 +35,19 @@ internal class PortfolioShareOrders(
             orders = JsonRecord.readOnlyList(response.rows("orders"))
             publishOrders(orders)
             available = true
-        } catch (cancelled: CancellationException) { throw cancelled }
-        catch (failure: ApiException) {
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: ApiException) {
             if (!ownsRefresh()) return
             if (failure.status == 401) throw failure
             available = false
-            if (failure.status in listOf(404, 405)) { orders = emptyList(); publishOrders(orders) }
-        } catch (_: Exception) { if (ownsRefresh()) available = false }
+            if (failure.status in listOf(404, 405)) {
+                orders = emptyList()
+                publishOrders(orders)
+            }
+        } catch (_: Exception) {
+            if (ownsRefresh()) available = false
+        }
     }
 
     suspend fun save(id: String, order: JsonRecord, completed: () -> Unit) {
@@ -47,14 +57,25 @@ internal class PortfolioShareOrders(
     }
 
     suspend fun cancel(order: JsonRecord, completed: () -> Unit) {
-        api.request("/api/bonds/share-orders/${order.text("id")}/cancel", "POST", JsonRecord().put("version", order.optInt("version")))
+        api.request(
+            "/api/bonds/share-orders/${order.text("id")}/cancel",
+            "POST",
+            JsonRecord().put("version", order.optInt("version")),
+        )
         completed()
         reload()
     }
 
     internal fun restoreCached(rows: List<JsonRecord>) {
-        orders = JsonRecord.readOnlyList(rows); available = true; publishOrders(orders)
+        orders = JsonRecord.readOnlyList(rows)
+        available = true
+        publishOrders(orders)
     }
 
-    fun clear() { ++refreshGeneration; orders = emptyList(); publishOrders(orders); available = false }
+    fun clear() {
+        ++refreshGeneration
+        orders = emptyList()
+        publishOrders(orders)
+        available = false
+    }
 }

@@ -37,35 +37,59 @@ internal fun SettingsToolbarSearch(query: String, onQueryChange: (String) -> Uni
     val keyboard = LocalSoftwareKeyboardController.current
     val focus = LocalFocusManager.current
     val label = localized("Search settings")
-    BasicTextField(query, onQueryChange,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).focusRequester(requester)
-            .semantics { contentDescription = label },
+    BasicTextField(
+        query,
+        onQueryChange,
+        modifier =
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).focusRequester(requester).semantics {
+                contentDescription = label
+            },
         textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
         singleLine = true,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        keyboardActions = KeyboardActions(onSearch = { keyboard?.hide(); focus.clearFocus() }),
+        keyboardActions =
+            KeyboardActions(
+                onSearch = {
+                    keyboard?.hide()
+                    focus.clearFocus()
+                },
+            ),
         decorationBox = { input ->
             Row(Modifier.fillMaxWidth().padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) {
-                    if (query.isEmpty()) AppText("Search settings", Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (query.isEmpty())
+                        AppText(
+                            "Search settings",
+                            Modifier.clearAndSetSemantics {},
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     input()
                 }
-                if (query.isNotEmpty()) IconButton(onClick = {
-                    onQueryChange("")
-                    requester.requestFocus()
-                    keyboard?.show()
-                }) { AppIcon(Icons.Outlined.Close, "Clear search") }
+                if (query.isNotEmpty())
+                    IconButton(
+                        onClick = {
+                            onQueryChange("")
+                            requester.requestFocus()
+                            keyboard?.show()
+                        },
+                    ) {
+                        AppIcon(Icons.Outlined.Close, "Clear search")
+                    }
             }
-        })
+        },
+    )
     LaunchedEffect(Unit) {
         requester.requestFocus()
         // Let the focused platform text-input session attach before asking it to display the IME.
-        withFrameNanos { }
+        withFrameNanos {}
         keyboard?.show()
     }
     DisposableEffect(focus, keyboard) {
-        onDispose { focus.clearFocus(); keyboard?.hide() }
+        onDispose {
+            focus.clearFocus()
+            keyboard?.hide()
+        }
     }
 }

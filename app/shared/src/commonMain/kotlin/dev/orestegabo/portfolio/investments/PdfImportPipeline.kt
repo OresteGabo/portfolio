@@ -1,19 +1,20 @@
 package dev.orestegabo.portfolio.investments
 
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
-import kotlin.time.TimeMark
-import kotlin.time.TimeSource
 
 private const val PDF_PROGRESS_RENDER_MILLIS = 100L
 
-/** Shared selection/parsing lifecycle. Reviews are proposals, not authorized financial writes.
- * Workflow-specific acceptance runs through [validateReview], before selected bytes are published.
- * Cancellation is checked across picker/parser/callback boundaries, including non-cooperative adapters.
- * Callers may instead validate the returned proposal after their own cancellation/ownership checks.
+/**
+ * Shared selection/parsing lifecycle. Reviews are proposals, not authorized financial writes. Workflow-specific
+ * acceptance runs through [validateReview], before selected bytes are published. Cancellation is checked across
+ * picker/parser/callback boundaries, including non-cooperative adapters. Callers may instead validate the returned
+ * proposal after their own cancellation/ownership checks.
  */
 internal suspend fun readInvestmentPdf(
     actions: PdfPicker,
@@ -26,14 +27,16 @@ internal suspend fun readInvestmentPdf(
 ): JsonRecord? {
     val context = currentCoroutineContext()
     var selectedAt: TimeMark? = null
-    fun remaining(minimum: Long) = (minimum - (selectedAt?.elapsedNow()?.inWholeMilliseconds ?: minimum)).coerceAtLeast(0L)
+    fun remaining(minimum: Long) =
+        (minimum - (selectedAt?.elapsedNow()?.inWholeMilliseconds ?: minimum)).coerceAtLeast(0L)
     try {
-        val bytes = actions.pickPdf {
-            if (context.isActive) {
-                selectedAt = timeSource.markNow()
-                progress(PdfImportProgress(PdfImportStage.OPENING))
-            }
-        } ?: return null
+        val bytes =
+            actions.pickPdf {
+                if (context.isActive) {
+                    selectedAt = timeSource.markNow()
+                    progress(PdfImportProgress(PdfImportStage.OPENING))
+                }
+            } ?: return null
         context.ensureActive()
         // Give the UI a frame before parsing can occupy the main thread.
         delay(remaining(PDF_PROGRESS_RENDER_MILLIS))
@@ -61,6 +64,8 @@ internal suspend fun readInvestmentPdf(
             // Fast results and errors must not dismiss feedback before it is visible.
             // Slow imports incur no additional hold; cancellation stays immediate.
             if (selectedAt != null && context.isActive) delay(remaining(MIN_PDF_PROGRESS_MILLIS))
-        } finally { progress(null) }
+        } finally {
+            progress(null)
+        }
     }
 }

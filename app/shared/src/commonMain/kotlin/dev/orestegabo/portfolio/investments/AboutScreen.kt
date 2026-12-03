@@ -33,83 +33,164 @@ internal fun AboutScreen(open: (String) -> Unit) {
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             item {
-                Surface(shape = RoundedCornerShape(32.dp), border = BorderStroke(1.dp, colors.primary.copy(alpha = .12f))) {
+                Surface(
+                    shape = RoundedCornerShape(32.dp),
+                    border = BorderStroke(1.dp, colors.primary.copy(alpha = .12f)),
+                ) {
                     Column(
-                        Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(colors.primaryContainer.copy(alpha = .6f), colors.surface)))
+                        Modifier.fillMaxWidth()
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(colors.primaryContainer.copy(alpha = .6f), colors.surface),
+                                ),
+                            )
                             .padding(horizontal = 24.dp, vertical = 36.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(18.dp),
                     ) {
-                        Surface(shape = RoundedCornerShape(32.dp), color = colors.background,
-                            border = BorderStroke(1.dp, colors.primary.copy(alpha = .12f))) {
+                        Surface(
+                            shape = RoundedCornerShape(32.dp),
+                            color = colors.background,
+                            border = BorderStroke(1.dp, colors.primary.copy(alpha = .12f)),
+                        ) {
                             StructMark(Modifier.padding(20.dp).size(112.dp))
                         }
                         Surface(shape = CircleShape, color = colors.primary.copy(alpha = .09f)) {
-                            AppText("BY GABO", Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
-                                style = MaterialTheme.typography.labelMedium, color = colors.primary, fontWeight = FontWeight.SemiBold)
+                            AppText(
+                                "BY GABO",
+                                Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = colors.primary,
+                                fontWeight = FontWeight.SemiBold,
+                            )
                         }
-                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            AppText("Inzira", Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineLarge,
-                                fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                            AppText("Your investments, clearly structured.", style = MaterialTheme.typography.titleMedium,
-                                color = colors.primary, textAlign = TextAlign.Center)
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            AppText(
+                                "Inzira",
+                                Modifier.semantics { heading() },
+                                style = MaterialTheme.typography.headlineLarge,
+                                fontWeight = FontWeight.Bold,
+                                textAlign = TextAlign.Center,
+                            )
+                            AppText(
+                                "Your investments, clearly structured.",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = colors.primary,
+                                textAlign = TextAlign.Center,
+                            )
                         }
-                        AppText("An investment journal for Rwanda’s bonds and shares. Keep your records together, follow important dates and see the bigger picture.",
-                            style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center, color = colors.onSurfaceVariant)
+                        AppText(
+                            "An investment journal for Rwanda’s bonds and shares. Keep your records together, follow important dates and see the bigger picture.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            textAlign = TextAlign.Center,
+                            color = colors.onSurfaceVariant,
+                        )
                     }
                 }
             }
             item {
                 Panel {
-                    AppText("A little structure. A clearer view.", Modifier.semantics { heading() },
-                        style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                    AboutFeature(Icons.Outlined.AccountBalanceWallet, "Your portfolio, in one place",
-                        "Keep bond and share records, supporting documents and portfolio reports together.")
+                    AppText(
+                        "A little structure. A clearer view.",
+                        Modifier.semantics { heading() },
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    AboutFeature(
+                        Icons.Outlined.AccountBalanceWallet,
+                        "Your portfolio, in one place",
+                        "Keep bond and share records, supporting documents and portfolio reports together.",
+                    )
                     HorizontalDivider(color = colors.outlineVariant.copy(alpha = .5f))
-                    AboutFeature(Icons.Outlined.CalendarMonth, "Stay ahead of important dates",
-                        "Follow subscription windows, expected coupons and maturity dates in your calendar.")
+                    AboutFeature(
+                        Icons.Outlined.CalendarMonth,
+                        "Stay ahead of important dates",
+                        "Follow subscription windows, expected coupons and maturity dates in your calendar.",
+                    )
                     HorizontalDivider(color = colors.outlineVariant.copy(alpha = .5f))
-                    AboutFeature(Icons.Outlined.Insights, "Plan with perspective",
-                        "Explore investment scenarios and understand how your recorded holdings fit together.")
+                    AboutFeature(
+                        Icons.Outlined.Insights,
+                        "Plan with perspective",
+                        "Explore investment scenarios and understand how your recorded holdings fit together.",
+                    )
                 }
             }
             item {
                 Surface(shape = RoundedCornerShape(24.dp), color = colors.primaryContainer.copy(alpha = .35f)) {
                     Row(Modifier.padding(20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         AppIcon(Icons.Outlined.Info, null, tint = colors.primary)
-                        AppText("Inzira helps you track and understand your records. It does not place trades or hold your money. Figures and projections are estimates; confirm important details with your broker.",
-                            style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                        AppText(
+                            "Inzira helps you track and understand your records. It does not place trades or hold your money. Figures and projections are estimates; confirm important details with your broker.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.onSurfaceVariant,
+                        )
                     }
                 }
             }
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    AppText("Keep in touch", Modifier.padding(start = 4.dp).semantics { heading() },
-                        style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    AppText(
+                        "Keep in touch",
+                        Modifier.padding(start = 4.dp).semantics { heading() },
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
                     Surface(shape = RoundedCornerShape(24.dp)) {
                         Column {
-                            AboutContact(Icons.Outlined.Language, "Official website", "structcapital.net") { actions.openUrl(OFFICIAL_WEBSITE_ORIGIN) }
-                            AboutContact(Icons.Outlined.Email, "App support", BrandContacts.SUPPORT) { actions.openEmail(BrandContacts.SUPPORT) }
-                            AboutContact(Icons.Outlined.PrivacyTip, "Privacy and data requests", BrandContacts.PRIVACY) { actions.openEmail(BrandContacts.PRIVACY) }
-                            AboutContact(Icons.Outlined.Security, "Security and phishing reports", BrandContacts.SECURITY, divider = false) { actions.openEmail(BrandContacts.SECURITY) }
+                            AboutContact(Icons.Outlined.Language, "Official website", "structcapital.net") {
+                                actions.openUrl(OFFICIAL_WEBSITE_ORIGIN)
+                            }
+                            AboutContact(Icons.Outlined.Email, "App support", BrandContacts.SUPPORT) {
+                                actions.openEmail(BrandContacts.SUPPORT)
+                            }
+                            AboutContact(
+                                Icons.Outlined.PrivacyTip,
+                                "Privacy and data requests",
+                                BrandContacts.PRIVACY,
+                            ) {
+                                actions.openEmail(BrandContacts.PRIVACY)
+                            }
+                            AboutContact(
+                                Icons.Outlined.Security,
+                                "Security and phishing reports",
+                                BrandContacts.SECURITY,
+                                divider = false,
+                            ) {
+                                actions.openEmail(BrandContacts.SECURITY)
+                            }
                         }
                     }
                 }
             }
             item {
-                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { open("hub") }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+                Column(
+                    Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    OutlinedButton(
+                        onClick = { open("hub") },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                    ) {
                         AppIcon(Icons.Outlined.Policy, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
                         AppText("Legal & privacy")
                     }
                     TextButton(onClick = { open("credits") }) { AppText("Credits & open-source software") }
                     version?.let {
-                        val label = "${localized("Version")} ${it.name}" + (it.build?.let { build -> " ($build)" } ?: "")
+                        val label =
+                            "${localized("Version")} ${it.name}" + (it.build?.let { build -> " ($build)" } ?: "")
                         AppText(label, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
                     }
-                    AppText("Built by GABO", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+                    AppText(
+                        "Built by GABO",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.onSurfaceVariant,
+                    )
                 }
             }
         }
@@ -124,7 +205,11 @@ private fun AboutFeature(icon: ImageVector, title: String, detail: String) {
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             AppText(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-            AppText(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            AppText(
+                detail,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
@@ -136,8 +221,19 @@ private fun AboutContact(icon: ImageVector, title: String, detail: String, divid
             headlineContent = { AppText(title, style = MaterialTheme.typography.titleSmall) },
             supportingContent = { AppText(detail, style = MaterialTheme.typography.bodySmall) },
             leadingContent = { AppIcon(icon, null, tint = MaterialTheme.colorScheme.primary) },
-            trailingContent = { AppIcon(Icons.AutoMirrored.Outlined.OpenInNew, "Opens in another app", Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+            trailingContent = {
+                AppIcon(
+                    Icons.AutoMirrored.Outlined.OpenInNew,
+                    "Opens in another app",
+                    Modifier.size(16.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            },
         )
     }
-    if (divider) HorizontalDivider(Modifier.padding(start = 56.dp, end = 16.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .4f))
+    if (divider)
+        HorizontalDivider(
+            Modifier.padding(start = 56.dp, end = 16.dp),
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .4f),
+        )
 }

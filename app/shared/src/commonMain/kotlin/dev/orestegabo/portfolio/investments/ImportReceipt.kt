@@ -1,8 +1,24 @@
 package dev.orestegabo.portfolio.investments
 
-internal enum class ImportState { READING, REVIEW, SAVING, SAVED, EXISTS, FAILED, CANCELLED, INTERRUPTED }
-internal enum class ImportOutcome { PURCHASE, ISSUANCE, STATEMENT }
+internal enum class ImportState {
+    READING,
+    REVIEW,
+    SAVING,
+    SAVED,
+    EXISTS,
+    FAILED,
+    CANCELLED,
+    INTERRUPTED,
+}
+
+internal enum class ImportOutcome {
+    PURCHASE,
+    ISSUANCE,
+    STATEMENT,
+}
+
 internal data class ImportEvent(val at: String, val state: ImportState, val error: String)
+
 internal data class ImportReceipt(
     val id: String,
     val fileName: String,
@@ -25,14 +41,19 @@ internal data class ImportReceipt(
     fun json() = encodeImportReceipt(this)
 }
 
-/** Applies journal retry bookkeeping, without performing storage or UI updates.
- * Other transitions remain accepted: this records workflow outcomes, not financial authorization.
+/**
+ * Applies journal retry bookkeeping, without performing storage or UI updates. Other transitions remain accepted: this
+ * records workflow outcomes, not financial authorization.
  */
 internal fun updateImportReceipt(previous: ImportReceipt, changed: ImportReceipt, at: String): ImportReceipt {
     val next = changed.copy(updatedAt = at)
-    return if (previous.state in listOf(ImportState.FAILED, ImportState.CANCELLED, ImportState.INTERRUPTED) &&
-        next.state in listOf(ImportState.READING, ImportState.SAVING))
-        next.copy(attempts = previous.attempts + 1,
-            events = (previous.events + ImportEvent(previous.updatedAt, previous.state, previous.error)).takeLast(8))
+    return if (
+        previous.state in listOf(ImportState.FAILED, ImportState.CANCELLED, ImportState.INTERRUPTED) &&
+            next.state in listOf(ImportState.READING, ImportState.SAVING)
+    )
+        next.copy(
+            attempts = previous.attempts + 1,
+            events = (previous.events + ImportEvent(previous.updatedAt, previous.state, previous.error)).takeLast(8),
+        )
     else next
 }

@@ -17,16 +17,28 @@ internal actual fun PlatformShakeListener(enabled: Boolean, onShake: () -> Unit)
         val sensor = manager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
         val detector = ShakeDetector()
         var listening = enabled
-        val listener = object : SensorEventListener {
-            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
-            override fun onSensorChanged(event: SensorEvent) {
-                if (!listening) return
-                val g = SensorManager.GRAVITY_EARTH.toDouble()
-                if (detector.sample(event.timestamp / 1_000_000, event.values[0] / g,
-                        event.values[1] / g, event.values[2] / g)) callback()
+        val listener =
+            object : SensorEventListener {
+                override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+
+                override fun onSensorChanged(event: SensorEvent) {
+                    if (!listening) return
+                    val g = SensorManager.GRAVITY_EARTH.toDouble()
+                    if (
+                        detector.sample(
+                            event.timestamp / 1_000_000,
+                            event.values[0] / g,
+                            event.values[1] / g,
+                            event.values[2] / g,
+                        )
+                    )
+                        callback()
+                }
             }
-        }
         if (enabled && sensor != null) manager?.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_GAME)
-        onDispose { listening = false; manager?.unregisterListener(listener) }
+        onDispose {
+            listening = false
+            manager?.unregisterListener(listener)
+        }
     }
 }

@@ -1,11 +1,14 @@
 package dev.orestegabo.portfolio.investments
 
+import androidx.compose.ui.text.input.PlatformImeOptions
 import dev.orestegabo.portfolio.network.DEFAULT_ORIGIN
 import dev.orestegabo.portfolio.network.LEGACY_WEBSITE_API_ORIGIN
 
-import androidx.compose.ui.text.input.PlatformImeOptions
-
-enum class CredentialInput { USERNAME, PASSWORD, NEW_PASSWORD }
+enum class CredentialInput {
+    USERNAME,
+    PASSWORD,
+    NEW_PASSWORD,
+}
 
 /** Semantics drive Android AutoFill; iOS additionally needs explicit UIKit input traits. */
 expect fun credentialImeOptions(input: CredentialInput): PlatformImeOptions?

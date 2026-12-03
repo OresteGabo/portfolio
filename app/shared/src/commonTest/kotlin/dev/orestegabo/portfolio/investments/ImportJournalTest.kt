@@ -1,7 +1,7 @@
 package dev.orestegabo.portfolio.investments
 
-import kotlinx.coroutines.CancellationException
 import kotlin.test.*
+import kotlinx.coroutines.CancellationException
 
 class ImportJournalTest {
     private class Settings : ServerSettings {
@@ -9,18 +9,38 @@ class ImportJournalTest {
         var fail = false
         var readFailure: Throwable? = null
         var writeFailure: Throwable? = null
+
         override fun readOrigin(): String? = null
+
         override fun writeOrigin(origin: String) {}
-        override fun readImportHistory(account: String): String? { readFailure?.let { throw it }; return histories[account] }
-        override fun writeImportHistory(account: String, history: String) { writeFailure?.let { throw it }; if (fail) error("disk unavailable"); histories[account] = history }
+
+        override fun readImportHistory(account: String): String? {
+            readFailure?.let { throw it }
+            return histories[account]
+        }
+
+        override fun writeImportHistory(account: String, history: String) {
+            writeFailure?.let { throw it }
+            if (fail) error("disk unavailable")
+            histories[account] = history
+        }
     }
-    @Test fun restartRetainsReceiptsAndLinksWhileUnfinishedWorkBecomesInterrupted() {
+
+    @Test
+    fun restartRetainsReceiptsAndLinksWhileUnfinishedWorkBecomesInterrupted() {
         val settings = Settings()
         val journal = ImportJournal(settings)
         journal.attach("server|alice")
         val saved = journal.begin("receipt.pdf")
-        journal.update(saved.id) { it.copy(state = ImportState.SAVED, kind = "bond", outcome = ImportOutcome.PURCHASE,
-            documentId = "doc-id", purchaseId = "purchase-id") }
+        journal.update(saved.id) {
+            it.copy(
+                state = ImportState.SAVED,
+                kind = "bond",
+                outcome = ImportOutcome.PURCHASE,
+                documentId = "doc-id",
+                purchaseId = "purchase-id",
+            )
+        }
         val unfinished = journal.begin("statement.pdf")
         journal.update(unfinished.id) { it.copy(state = ImportState.REVIEW, kind = "statement") }
         val reopened = ImportJournal(settings).apply { attach("server|alice") }
@@ -37,7 +57,9 @@ class ImportJournalTest {
         reopened.detach()
         assertTrue(reopened.entries.isEmpty())
     }
-    @Test fun retriesKeepTheirPriorErrorsAndNeverSerializePdfOrExtractedFinancialFields() {
+
+    @Test
+    fun retriesKeepTheirPriorErrorsAndNeverSerializePdfOrExtractedFinancialFields() {
         val settings = Settings()
         val journal = ImportJournal(settings).apply { attach("account") }
         val row = journal.begin("/private/folder/receipt\n.pdf")
@@ -49,9 +71,13 @@ class ImportJournalTest {
         assertEquals("Could not read this PDF.", restored.events.single().error)
         assertEquals("receipt .pdf", restored.fileName)
         val serialized = settings.histories.getValue("account")
-        for (field in listOf("faceValue", "couponRate", "accountReference", "password", "%PDF-", "fields")) assertFalse(serialized.contains(field))
+        for (field in listOf("faceValue", "couponRate", "accountReference", "password", "%PDF-", "fields")) assertFalse(
+            serialized.contains(field),
+        )
     }
-    @Test fun malformedStorageAndDiskFailureDoNotBreakAnImport() {
+
+    @Test
+    fun malformedStorageAndDiskFailureDoNotBreakAnImport() {
         assertTrue(decodeImportHistory("not json").isEmpty())
         assertTrue(decodeImportHistory("[{\"id\":\"bad\",\"state\":\"SAVED\"}]").isEmpty())
         val settings = Settings().apply { fail = true }
@@ -61,7 +87,9 @@ class ImportJournalTest {
         assertTrue(journal.persistenceFailed)
         assertEquals(ImportState.SAVED, journal.entries.single().state)
     }
-    @Test fun storageFailuresKeepTheirCauseAndASubsequentWriteRecoversWithoutLosingReceipts() {
+
+    @Test
+    fun storageFailuresKeepTheirCauseAndASubsequentWriteRecoversWithoutLosingReceipts() {
         val failure = IllegalStateException("PRIVATE_STORAGE_DIAGNOSTIC")
         val settings = Settings().apply { writeFailure = failure }
         val journal = ImportJournal(settings).apply { attach("account") }
@@ -76,12 +104,16 @@ class ImportJournalTest {
         assertFalse(settings.histories.getValue("account").contains("PRIVATE_STORAGE_DIAGNOSTIC"))
     }
 
-    @Test fun aCancelledReadPropagatesAndDoesNotBindTheRequestedAccount() {
+    @Test
+    fun aCancelledReadPropagatesAndDoesNotBindTheRequestedAccount() {
         for (previousAccount in listOf<String?>(null, "previous-account")) {
             val cancelled = CancellationException("Synthetic read cancellation")
             val settings = Settings()
             val journal = ImportJournal(settings)
-            previousAccount?.let { journal.attach(it); journal.begin("previous-receipt.pdf") }
+            previousAccount?.let {
+                journal.attach(it)
+                journal.begin("previous-receipt.pdf")
+            }
             settings.readFailure = cancelled
             assertSame(cancelled, assertFailsWith<CancellationException> { journal.attach("account") })
             assertTrue(journal.entries.isEmpty())
@@ -94,7 +126,8 @@ class ImportJournalTest {
         }
     }
 
-    @Test fun cancelledWritesPropagateAndFatalErrorsAreNeverConvertedToOptionalStorageFailures() {
+    @Test
+    fun cancelledWritesPropagateAndFatalErrorsAreNeverConvertedToOptionalStorageFailures() {
         val settings = Settings()
         val journal = ImportJournal(settings).apply { attach("account") }
         val cancelled = CancellationException("Synthetic write cancellation")
@@ -112,7 +145,8 @@ class ImportJournalTest {
         assertSame(fatal, assertFailsWith<AssertionError> { ImportJournal(settings).attach("account") })
     }
 
-    @Test fun readFailuresAreObservableAndDetachedDiagnosticsDoNotLeakAcrossAccounts() {
+    @Test
+    fun readFailuresAreObservableAndDetachedDiagnosticsDoNotLeakAcrossAccounts() {
         val failure = IllegalStateException("PRIVATE_READ_DIAGNOSTIC")
         val settings = Settings().apply { readFailure = failure }
         val journal = ImportJournal(settings).apply { attach("account") }
@@ -125,8 +159,12 @@ class ImportJournalTest {
         assertFalse(journal.persistenceFailed)
     }
 
-    @Test fun nativeDigestHasStableSha256Vectors() {
+    @Test
+    fun nativeDigestHasStableSha256Vectors() {
         assertEquals("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", importPdfDigest(byteArrayOf()))
-        assertEquals("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", importPdfDigest("abc".encodeToByteArray()))
+        assertEquals(
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+            importPdfDigest("abc".encodeToByteArray()),
+        )
     }
 }

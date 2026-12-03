@@ -3,6 +3,8 @@
 Applies to the Android/iOS hosts and shared Compose UI under `app/`. Respect any parent instructions and the user's authorized scope.
 
 - Inspect the actual source sets, theme, navigation and pending work before editing. Keep unrelated changes out of commits; do not modify the backend or website for a UI task.
+- Follow the [KMP coding standard](../docs/architecture/KMP_CODING_STANDARD.md) for readable stages, precise naming, ownership comments and shared/native boundaries; preserve public, wire and storage contracts.
+- With the project's JDK 21, run `python3 scripts/format-kmp.py --check`; use its guarded `--write` mode for handwritten Kotlin and keep generated/vendored exclusions intact.
 - Preserve Inzira's visual identity. Reuse the existing theme, semantic colors, typography, spacing, shapes and dimensions where available. Drawing coordinates are not general layout tokens.
 - Follow the existing navigation ownership. Test toolbar/system Back, restoration and external entry points when touched; do not replace the navigation framework for a small fix.
 - Composables render state and forward intentions. Keep financial rules, parsing, persistence and networking with their existing owners. Add boundaries only when they solve a concrete problem.

@@ -12,7 +12,11 @@ internal fun readerFixturePdf(pageHeight: Int = 560, pageCount: Int = 2): ByteAr
         for (number in 1..pageCount) {
             val page = document.startPage(PdfDocument.PageInfo.Builder(400, pageHeight, number).create())
             page.canvas.drawColor(Color.WHITE)
-            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(50, 90, 65); textSize = 22f }
+            val paint =
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.rgb(50, 90, 65)
+                    textSize = 22f
+                }
             page.canvas.drawText("Inzira PDF fixture", 28f, 56f, paint)
             paint.textSize = 16f
             page.canvas.drawText("Original page $number", 28f, 96f, paint)
@@ -24,24 +28,47 @@ internal fun readerFixturePdf(pageHeight: Int = 560, pageCount: Int = 2): ByteAr
             document.finishPage(page)
         }
         return ByteArrayOutputStream().also(document::writeTo).toByteArray()
-    } finally { document.close() }
+    } finally {
+        document.close()
+    }
 }
 
 /** Copy only the synthetic Activity's window; excluded experimental surfaces need not be captured. */
 internal fun readerFixtureScreenshot(window: android.view.Window, file: java.io.File) {
     if (android.os.Build.VERSION.SDK_INT < 26) {
-        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()?.let { bitmap ->
-            try { file.outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } }
-            finally { bitmap.recycle() }
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()?.let {
+            bitmap ->
+            try {
+                file.outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+            } finally {
+                bitmap.recycle()
+            }
         }
         return
     }
-    val bitmap = android.graphics.Bitmap.createBitmap(window.decorView.width, window.decorView.height, android.graphics.Bitmap.Config.ARGB_8888)
+    val bitmap =
+        android.graphics.Bitmap.createBitmap(
+            window.decorView.width,
+            window.decorView.height,
+            android.graphics.Bitmap.Config.ARGB_8888,
+        )
     val ready = java.util.concurrent.CountDownLatch(1)
     var status = -1
-    android.view.PixelCopy.request(window, bitmap, { result -> status = result; ready.countDown() }, android.os.Handler(android.os.Looper.getMainLooper()))
+    android.view.PixelCopy.request(
+        window,
+        bitmap,
+        { result ->
+            status = result
+            ready.countDown()
+        },
+        android.os.Handler(android.os.Looper.getMainLooper()),
+    )
     try {
-        check(ready.await(5, java.util.concurrent.TimeUnit.SECONDS) && status == android.view.PixelCopy.SUCCESS) { "Synthetic reader screenshot failed: $status" }
+        check(ready.await(5, java.util.concurrent.TimeUnit.SECONDS) && status == android.view.PixelCopy.SUCCESS) {
+            "Synthetic reader screenshot failed: $status"
+        }
         file.outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
-    } finally { bitmap.recycle() }
+    } finally {
+        bitmap.recycle()
+    }
 }

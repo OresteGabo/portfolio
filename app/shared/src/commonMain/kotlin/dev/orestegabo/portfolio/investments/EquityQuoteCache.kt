@@ -1,7 +1,7 @@
 package dev.orestegabo.portfolio.investments
 
-import kotlinx.coroutines.CancellationException
 import kotlin.time.Instant
+import kotlinx.coroutines.CancellationException
 
 /** Only public price fields are persisted, never holdings, personal balances, sessions or arbitrary API fields. */
 internal class EquityQuoteCache(private val settings: ServerSettings) {
@@ -21,8 +21,12 @@ internal class EquityQuoteCache(private val settings: ServerSettings) {
 
     fun write(account: String, quotes: JsonRecord, now: Instant) {
         safely {
-            val raw = JsonRecord().put("version", 1).put("receivedAt", now.toString())
-                .put("quotes", sanitize(quotes, now)).toString()
+            val raw =
+                JsonRecord()
+                    .put("version", 1)
+                    .put("receivedAt", now.toString())
+                    .put("quotes", sanitize(quotes, now))
+                    .toString()
             require(raw.length <= MAX_LENGTH)
             settings.writeCachedEquityQuotes(account, raw)
         }
@@ -47,12 +51,21 @@ internal class EquityQuoteCache(private val settings: ServerSettings) {
                 JsonRecord().put("ticker", ticker).put("closing", closing).put("name", row.text("name").take(160))
             }
             require(quotes.map { it.text("ticker") }.distinct().size == quotes.size)
-            return JsonRecord().put("source", JsonRecord().put("publishedAt", publishedAt)
-                .put("stale", source.optBoolean("stale"))).put("quotes", JsonList(quotes))
+            return JsonRecord()
+                .put(
+                    "source",
+                    JsonRecord().put("publishedAt", publishedAt).put("stale", source.optBoolean("stale")),
+                )
+                .put("quotes", JsonList(quotes))
         }
     }
 }
 
-private inline fun <T> safely(block: () -> T): T? = try { block() }
-catch (cancelled: CancellationException) { throw cancelled }
-catch (_: Exception) { null } // Optional public cache failure must never prevent opening the portfolio.
+private inline fun <T> safely(block: () -> T): T? =
+    try {
+        block()
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        null
+    } // Optional public cache failure must never prevent opening the portfolio.

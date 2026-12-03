@@ -11,17 +11,23 @@ import kotlin.math.sqrt
 /** Local coordinates use a right-handed space: x right, y up, z towards the viewer. */
 internal data class BrandVector(val x: Float, val y: Float, val z: Float) {
     operator fun plus(other: BrandVector) = BrandVector(x + other.x, y + other.y, z + other.z)
+
     operator fun minus(other: BrandVector) = BrandVector(x - other.x, y - other.y, z - other.z)
+
     operator fun times(value: Float) = BrandVector(x * value, y * value, z * value)
+
     fun dot(other: BrandVector) = x * other.x + y * other.y + z * other.z
+
     fun unit(): BrandVector {
         val length = sqrt(dot(this))
         return if (length > .00001f) this * (1f / length) else this
     }
+
     fun turn(cosine: Float, sine: Float) = BrandVector(x * cosine + z * sine, y, -x * sine + z * cosine)
 }
 
 internal data class BrandMeshCorner(val position: BrandVector, val normal: BrandVector)
+
 internal data class BrandMeshFace(val corners: List<BrandMeshCorner>)
 
 /** Immutable mesh built once from the same quadratic outline as the flat logo. No raster texture. */
@@ -58,7 +64,11 @@ internal object InziraInitialMesh {
                     for (step in 1..6) {
                         val t = step / 6f
                         val u = 1f - t
-                        append(start * (u * u) + Offset(node.x1, node.y1) * (2f * u * t) + Offset(node.x2, node.y2) * (t * t))
+                        append(
+                            start * (u * u) +
+                                Offset(node.x1, node.y1) * (2f * u * t) +
+                                Offset(node.x2, node.y2) * (t * t),
+                        )
                     }
                 }
                 PathNode.Close -> Unit
@@ -67,24 +77,29 @@ internal object InziraInitialMesh {
         }
         // Remove only numerically collinear samples before ear clipping; retain the rounded joins.
         val clean = points.filterIndexed { index, point ->
-            abs(cross(points[(index + points.size - 1) % points.size], point, points[(index + 1) % points.size])) > .0001f
+            abs(cross(points[(index + points.size - 1) % points.size], point, points[(index + 1) % points.size])) >
+                .0001f
         }
-        val area = clean.indices.sumOf { i ->
-            val a = clean[i]; val b = clean[(i + 1) % clean.size]
-            (a.x * b.y - b.x * a.y).toDouble()
-        }
+        val area =
+            clean.indices.sumOf { i ->
+                val a = clean[i]
+                val b = clean[(i + 1) % clean.size]
+                (a.x * b.y - b.x * a.y).toDouble()
+            }
         return if (area > 0) clean else clean.reversed()
     }
 
     private fun buildFaces(): List<BrandMeshFace> {
-        val normals = outline.indices.map { i ->
-            val edge = outline[(i + 1) % outline.size] - outline[i]
-            BrandVector(edge.y, -edge.x, 0f).unit()
-        }
+        val normals =
+            outline.indices.map { i ->
+                val edge = outline[(i + 1) % outline.size] - outline[i]
+                BrandVector(edge.y, -edge.x, 0f).unit()
+            }
         val outward = outline.indices.map { i -> (normals[(i + normals.size - 1) % normals.size] + normals[i]).unit() }
-        val inset = outline.indices.map { i ->
-            outline[i] - outward[i] * (BEVEL / outward[i].dot(normals[i]).coerceAtLeast(.5f))
-        }
+        val inset =
+            outline.indices.map { i ->
+                outline[i] - outward[i] * (BEVEL / outward[i].dot(normals[i]).coerceAtLeast(.5f))
+            }
         fun ring(points: List<BrandVector>, z: Float) = points.map { it.copy(z = z) }
         val front = ring(inset, HALF_DEPTH)
         val frontEdge = ring(outline, HALF_DEPTH - BEVEL)
@@ -99,10 +114,15 @@ internal object InziraInitialMesh {
         for (i in outline.indices) {
             val next = (i + 1) % outline.size
             fun strip(a: List<BrandVector>, b: List<BrandVector>, normal: (Int) -> BrandVector) {
-                result += BrandMeshFace(listOf(
-                    BrandMeshCorner(a[i], normal(i)), BrandMeshCorner(a[next], normal(next)),
-                    BrandMeshCorner(b[next], normal(next)), BrandMeshCorner(b[i], normal(i)),
-                ))
+                result +=
+                    BrandMeshFace(
+                        listOf(
+                            BrandMeshCorner(a[i], normal(i)),
+                            BrandMeshCorner(a[next], normal(next)),
+                            BrandMeshCorner(b[next], normal(next)),
+                            BrandMeshCorner(b[i], normal(i)),
+                        ),
+                    )
             }
             strip(front, frontEdge) { (outward[it] + BrandVector(0f, 0f, 1f)).unit() }
             strip(frontEdge, backEdge) { outward[it] }
@@ -116,16 +136,25 @@ internal object InziraInitialMesh {
         val remaining = points.indices.toMutableList()
         val triangles = mutableListOf<List<Int>>()
         while (remaining.size > 3) {
-            val ear = remaining.indices.firstOrNull { i ->
-                val a = remaining[(i + remaining.size - 1) % remaining.size]
-                val b = remaining[i]
-                val c = remaining[(i + 1) % remaining.size]
-                cross(points[a], points[b], points[c]) > .0001f && remaining.none { candidate ->
-                    candidate != a && candidate != b && candidate != c &&
-                        inside(points[candidate], points[a], points[b], points[c])
-                }
-            } ?: error("Canonical Inzira outline cannot be triangulated")
-            triangles += listOf(remaining[(ear + remaining.size - 1) % remaining.size], remaining[ear], remaining[(ear + 1) % remaining.size])
+            val ear =
+                remaining.indices.firstOrNull { i ->
+                    val a = remaining[(i + remaining.size - 1) % remaining.size]
+                    val b = remaining[i]
+                    val c = remaining[(i + 1) % remaining.size]
+                    cross(points[a], points[b], points[c]) > .0001f &&
+                        remaining.none { candidate ->
+                            candidate != a &&
+                                candidate != b &&
+                                candidate != c &&
+                                inside(points[candidate], points[a], points[b], points[c])
+                        }
+                } ?: error("Canonical Inzira outline cannot be triangulated")
+            triangles +=
+                listOf(
+                    remaining[(ear + remaining.size - 1) % remaining.size],
+                    remaining[ear],
+                    remaining[(ear + 1) % remaining.size],
+                )
             remaining.removeAt(ear)
         }
         triangles += remaining.toList()

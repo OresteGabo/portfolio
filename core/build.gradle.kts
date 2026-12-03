@@ -23,32 +23,36 @@ tasks.register<JavaExec>("benchmarkShareBalances") {
     mainClass.set("dev.orestegabo.portfolio.investments.ShareBalancesBenchmarkKt")
     workingDir(rootProject.projectDir)
     jvmArgs("-Xms512m", "-Xmx512m")
-    args(providers.gradleProperty("benchmarkOutput").getOrElse(layout.buildDirectory.file("reports/benchmarks/share-balances.json").get().asFile.absolutePath),
-        providers.gradleProperty("benchmarkLabel").getOrElse("current"))
+    args(
+        providers
+            .gradleProperty("benchmarkOutput")
+            .getOrElse(layout.buildDirectory.file("reports/benchmarks/share-balances.json").get().asFile.absolutePath),
+        providers.gradleProperty("benchmarkLabel").getOrElse("current"),
+    )
 }
 
 kotlin {
     iosArm64()
     iosSimulatorArm64()
-    
+
     jvm()
-    
+
     android {
-       namespace = "dev.orestegabo.portfolio.core"
-       compileSdk = libs.versions.android.compileSdk.get().toInt()
-       minSdk = libs.versions.android.minSdk.get().toInt()
-    
-       compilerOptions {
-           jvmTarget = JvmTarget.JVM_11
-       }
-       androidResources {
-           enable = true
-       }
-       withHostTest {
-           isIncludeAndroidResources = true
-       }
+        namespace = "dev.orestegabo.portfolio.core"
+        compileSdk = libs.versions.android.compileSdk.get().toInt()
+        minSdk = libs.versions.android.minSdk.get().toInt()
+
+        compilerOptions {
+            jvmTarget = JvmTarget.JVM_11
+        }
+        androidResources {
+            enable = true
+        }
+        withHostTest {
+            isIncludeAndroidResources = true
+        }
     }
-    
+
     sourceSets {
         // The same JVM implementation is compiled by each leaf; this is not a JVM+Android hierarchy.
         androidMain { kotlin.srcDir("src/jvmShared/kotlin") }

@@ -19,14 +19,15 @@ import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.orestegabo.portfolio.design.structCapitalColorScheme
-import org.junit.Assert.*
-import org.junit.Test
 import java.io.File
 import java.util.concurrent.atomic.AtomicReference
+import org.junit.Assert.*
+import org.junit.Test
 
 /** Real rendered frames, synthetic status only; no account, credentials or network. */
 class InziraLoadingMarkTest {
-    @Test fun loaderMovesInBothThemesAndStopsForIdleReducedMotionAndBackground() {
+    @Test
+    fun loaderMovesInBothThemesAndStopsForIdleReducedMotionAndBackground() {
         val ui = UsabilityTestDriver()
         val saveFrames = InstrumentationRegistry.getArguments().getString("uiAuditSnapshots") == "true"
         for (dark in listOf(false, true)) {
@@ -41,11 +42,17 @@ class InziraLoadingMarkTest {
                         MaterialTheme(colorScheme = structCapitalColorScheme(dark)) {
                             Surface(Modifier.fillMaxSize()) {
                                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                    InziraLoadingMark(active.value, Modifier.size(144.dp).onGloballyPositioned {
-                                        val r = it.boundsInWindow()
-                                        bounds.set(Rect(r.left.toInt(), r.top.toInt(), r.right.toInt(), r.bottom.toInt()))
-                                    }, label = if (active.value) "Checking sign-in" else "Inzira",
-                                        reducedMotion = reduced.value)
+                                    InziraLoadingMark(
+                                        active.value,
+                                        Modifier.size(144.dp).onGloballyPositioned {
+                                            val r = it.boundsInWindow()
+                                            bounds.set(
+                                                Rect(r.left.toInt(), r.top.toInt(), r.right.toInt(), r.bottom.toInt()),
+                                            )
+                                        },
+                                        label = if (active.value) "Checking sign-in" else "Inzira",
+                                        reducedMotion = reduced.value,
+                                    )
                                 }
                             }
                         }
@@ -54,13 +61,23 @@ class InziraLoadingMarkTest {
                 ui.waitUntil("loader has bounds") { bounds.get() != null }
                 assertEquals("android.widget.ProgressBar", ui.await("Checking sign-in").className.toString())
                 fun capture() = captureUiGolden(window.get(), bounds.get())
-                fun changed(first: Bitmap, second: Bitmap): Int = try { goldenChangedPixels(first, second) }
-                    finally { first.recycle(); second.recycle() }
+                fun changed(first: Bitmap, second: Bitmap): Int =
+                    try {
+                        goldenChangedPixels(first, second)
+                    } finally {
+                        first.recycle()
+                        second.recycle()
+                    }
                 val first = capture()
                 Thread.sleep(340)
                 val next = capture()
-                if (saveFrames) next.writeGolden(File(ui.instrumentation.targetContext.cacheDir,
-                    "auth-loader-${if (dark) "dark" else "light"}.png"))
+                if (saveFrames)
+                    next.writeGolden(
+                        File(
+                            ui.instrumentation.targetContext.cacheDir,
+                            "auth-loader-${if (dark) "dark" else "light"}.png",
+                        ),
+                    )
                 assertTrue("The combined mark must visibly animate", changed(first, next) > 200)
 
                 scene.onActivity { active.value = false }
@@ -70,12 +87,19 @@ class InziraLoadingMarkTest {
                 Thread.sleep(340)
                 assertEquals("Idle logo must be still", 0, changed(idle, capture()))
 
-                scene.onActivity { active.value = true; reduced.value = true }
+                scene.onActivity {
+                    active.value = true
+                    reduced.value = true
+                }
                 ui.await("Checking sign-in")
                 ui.instrumentation.waitForIdleSync()
                 val accessible = capture()
                 Thread.sleep(340)
-                assertEquals("Reduce Motion must retain a still, accessible loading mark", 0, changed(accessible, capture()))
+                assertEquals(
+                    "Reduce Motion must retain a still, accessible loading mark",
+                    0,
+                    changed(accessible, capture()),
+                )
 
                 scene.onActivity { reduced.value = false }
                 ui.instrumentation.waitForIdleSync()

@@ -6,7 +6,8 @@ import android.view.WindowManager
 actual val captureProtectionRequiresMaskedNumbers: Boolean
     get() = false
 actual val captureProtectionDescription: String
-    get() = if (ExperimentalCaptureBackdrop.ready) "Masks financial numbers only in screenshots and recordings"
+    get() =
+        if (ExperimentalCaptureBackdrop.ready) "Masks financial numbers only in screenshots and recordings"
         else "Blocks screenshots and recordings; numbers stay readable"
 internal const val SCREEN_CAPTURE_ALLOWED_KEY = "screenCaptureAllowed"
 
@@ -16,7 +17,11 @@ fun applyInitialCaptureProtection(activity: Activity) {
     // NativePrivacyCover clears this for the foreground after composition.
     activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
     // Discard native-renderer scratch copies left by an interrupted process.
-    java.io.File(activity.cacheDir, "pdf-preview").listFiles()?.filter {
-        it.name.startsWith("document-") && it.extension == "pdf"
-    }?.forEach { it.delete() }
+    java.io
+        .File(activity.cacheDir, "pdf-preview")
+        .listFiles()
+        ?.filter {
+            it.name.startsWith("document-") && it.extension == "pdf"
+        }
+        ?.forEach { it.delete() }
 }

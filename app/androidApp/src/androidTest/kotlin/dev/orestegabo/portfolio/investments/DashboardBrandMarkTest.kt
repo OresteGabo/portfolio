@@ -21,16 +21,17 @@ import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.orestegabo.portfolio.design.structCapitalColorScheme
-import org.junit.Assert.*
-import org.junit.Test
 import java.io.File
-import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
+import org.junit.Assert.*
+import org.junit.Test
 
 /** Real rendered frames, synthetic status only; no account, credentials or network. */
 class DashboardBrandMarkTest {
-    @Test fun initialTurnsWithinFixedFrameAndRespectsMotionAndLifecycle() {
+    @Test
+    fun initialTurnsWithinFixedFrameAndRespectsMotionAndLifecycle() {
         val ui = UsabilityTestDriver()
         val saveFrames = InstrumentationRegistry.getArguments().getString("uiAuditSnapshots") == "true"
         for (dark in listOf(false, true)) {
@@ -44,12 +45,19 @@ class DashboardBrandMarkTest {
                         MaterialTheme(colorScheme = structCapitalColorScheme(dark)) {
                             Surface(Modifier.fillMaxSize()) {
                                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                    DashboardBrandMark(Modifier.size(144.dp).onGloballyPositioned {
-                                        val r = it.boundsInWindow()
-                                        bounds.set(Rect(r.left.toInt(), r.top.toInt(), r.right.toInt(), r.bottom.toInt()))
-                                    }, reducedMotion = reduced.value)
-                                    Text(if (reduced.value) "Motion reduced" else "Motion active",
-                                        Modifier.align(Alignment.BottomCenter))
+                                    DashboardBrandMark(
+                                        Modifier.size(144.dp).onGloballyPositioned {
+                                            val r = it.boundsInWindow()
+                                            bounds.set(
+                                                Rect(r.left.toInt(), r.top.toInt(), r.right.toInt(), r.bottom.toInt()),
+                                            )
+                                        },
+                                        reducedMotion = reduced.value,
+                                    )
+                                    Text(
+                                        if (reduced.value) "Motion reduced" else "Motion active",
+                                        Modifier.align(Alignment.BottomCenter),
+                                    )
                                 }
                             }
                         }
@@ -69,16 +77,28 @@ class DashboardBrandMarkTest {
                             root.postOnAnimation { root.postOnAnimation { root.post { committed.countDown() } } }
                         }
                     }
-                    assertTrue("The updated scene must render before checking pixel stability",
-                        committed.await(5, TimeUnit.SECONDS))
+                    assertTrue(
+                        "The updated scene must render before checking pixel stability",
+                        committed.await(5, TimeUnit.SECONDS),
+                    )
                 }
-                fun changed(first: Bitmap, second: Bitmap): Int = try { goldenChangedPixels(first, second) }
-                    finally { first.recycle(); second.recycle() }
+                fun changed(first: Bitmap, second: Bitmap): Int =
+                    try {
+                        goldenChangedPixels(first, second)
+                    } finally {
+                        first.recycle()
+                        second.recycle()
+                    }
                 val first = capture()
                 Thread.sleep(340)
                 val next = capture()
-                if (saveFrames) next.writeGolden(File(ui.instrumentation.targetContext.cacheDir,
-                    "dashboard-mark-${if (dark) "dark" else "light"}.png"))
+                if (saveFrames)
+                    next.writeGolden(
+                        File(
+                            ui.instrumentation.targetContext.cacheDir,
+                            "dashboard-mark-${if (dark) "dark" else "light"}.png",
+                        ),
+                    )
                 // The straight left side of the hexagon is clear of the rotating initial.
                 var frameChanges = 0
                 val frameColors = mutableSetOf<Int>()
@@ -100,7 +120,11 @@ class DashboardBrandMarkTest {
                 awaitRenderedFrame()
                 val accessible = capture()
                 Thread.sleep(340)
-                assertEquals("Reduce Motion must retain the complete stationary mark", 0, changed(accessible, capture()))
+                assertEquals(
+                    "Reduce Motion must retain the complete stationary mark",
+                    0,
+                    changed(accessible, capture()),
+                )
 
                 scene.onActivity { reduced.value = false }
                 ui.instrumentation.waitForIdleSync()

@@ -10,7 +10,8 @@ class ShakeDetectorTest {
         return detector.sample(time, 2.8, 0.0, 1.0)
     }
 
-    @Test fun restingWalkingAndOneBumpDoNotToggle() {
+    @Test
+    fun restingWalkingAndOneBumpDoNotToggle() {
         val detector = ShakeDetector()
         for (time in 0L..1000L step 20) assertFalse(detector.sample(time, 0.3, 0.1, 1.2))
         assertFalse(peak(detector, 1100))
@@ -18,7 +19,8 @@ class ShakeDetectorTest {
         assertFalse(peak(detector, 2100))
     }
 
-    @Test fun threePeaksToggleOnceAndCooldownAllowsLaterShake() {
+    @Test
+    fun threePeaksToggleOnceAndCooldownAllowsLaterShake() {
         val detector = ShakeDetector()
         assertFalse(peak(detector, 100))
         assertFalse(peak(detector, 250))
@@ -29,14 +31,16 @@ class ShakeDetectorTest {
         assertTrue(peak(detector, 2600))
     }
 
-    @Test fun sustainedAccelerationAndRapidSensorNoiseAreNotShakes() {
+    @Test
+    fun sustainedAccelerationAndRapidSensorNoiseAreNotShakes() {
         val detector = ShakeDetector()
         for (time in 0L..2000L step 20) assertFalse(detector.sample(time, 3.0, 0.0, 1.0))
         val noisy = ShakeDetector()
         for (time in 100L..600L step 30) assertFalse(peak(noisy, time))
     }
 
-    @Test fun sparsePeaksAndInvalidDataDoNotToggle() {
+    @Test
+    fun sparsePeaksAndInvalidDataDoNotToggle() {
         val detector = ShakeDetector()
         assertFalse(detector.sample(0, Double.NaN, 0.0, 1.0))
         for (time in 100L..5000L step 900) assertFalse(peak(detector, time))

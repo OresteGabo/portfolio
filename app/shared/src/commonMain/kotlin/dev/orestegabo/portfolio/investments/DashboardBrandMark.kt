@@ -27,15 +27,17 @@ fun DashboardBrandMark(modifier: Modifier = Modifier, reducedMotion: Boolean = L
     val angle = remember { mutableFloatStateOf(0f) }
     LaunchedEffect(reducedMotion, lifecycle) {
         angle.floatValue = 0f
-        if (!reducedMotion) lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            var previous: Long? = null
-            while (isActive) withFrameNanos { now ->
-                previous?.let { last ->
-                    angle.floatValue = (angle.floatValue + (now - last).coerceAtMost(100_000_000L) * 360f / 6_000_000_000f) % 360f
+        if (!reducedMotion)
+            lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                var previous: Long? = null
+                while (isActive) withFrameNanos { now ->
+                    previous?.let { last ->
+                        angle.floatValue =
+                            (angle.floatValue + (now - last).coerceAtMost(100_000_000L) * 360f / 6_000_000_000f) % 360f
+                    }
+                    previous = now
                 }
-                previous = now
             }
-        }
     }
     Canvas(modifier.clearAndSetSemantics { contentDescription = "Inzira" }) {
         val unit = minOf(size.width / 440f, size.height / 440f)

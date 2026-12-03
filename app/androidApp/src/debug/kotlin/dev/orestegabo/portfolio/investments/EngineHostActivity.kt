@@ -6,10 +6,12 @@ import android.os.Bundle
 /** Debug-only window used to exercise the local engine with a real Android view lifecycle. */
 class EngineHostActivity : Activity() {
     lateinit var engine: LocalInvestmentEngine
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         engine = LocalInvestmentEngine(this)
     }
+
     override fun onDestroy() {
         engine.destroy()
         super.onDestroy()

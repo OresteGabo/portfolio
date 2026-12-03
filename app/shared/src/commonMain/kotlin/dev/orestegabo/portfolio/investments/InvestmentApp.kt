@@ -1,6 +1,5 @@
 package dev.orestegabo.portfolio.investments
 
-import dev.orestegabo.portfolio.design.structCapitalColorScheme
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
@@ -10,29 +9,32 @@ import androidx.compose.material.icons.automirrored.outlined.TrendingUp
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.orestegabo.portfolio.design.structCapitalColorScheme
 
 // Keep saved route keys independent of user-facing labels.
 private data class Destination(val key: String, val label: String, val icon: ImageVector, val selectedIcon: ImageVector)
-private val destinations = listOf(
-    Destination("Portfolio", "Home", Icons.Outlined.Home, Icons.Filled.Home),
-    Destination("Calendar", "Calendar", Icons.Outlined.CalendarMonth, Icons.Filled.CalendarMonth),
-    Destination("Documents", "Documents", Icons.Outlined.Description, Icons.Filled.Description),
-    Destination("Stocks", "Markets", Icons.AutoMirrored.Outlined.TrendingUp, Icons.AutoMirrored.Filled.TrendingUp),
-    Destination("Settings", "Settings", Icons.Outlined.Settings, Icons.Filled.Settings)
-)
+
+private val destinations =
+    listOf(
+        Destination("Portfolio", "Home", Icons.Outlined.Home, Icons.Filled.Home),
+        Destination("Calendar", "Calendar", Icons.Outlined.CalendarMonth, Icons.Filled.CalendarMonth),
+        Destination("Documents", "Documents", Icons.Outlined.Description, Icons.Filled.Description),
+        Destination("Stocks", "Markets", Icons.AutoMirrored.Outlined.TrendingUp, Icons.AutoMirrored.Filled.TrendingUp),
+        Destination("Settings", "Settings", Icons.Outlined.Settings, Icons.Filled.Settings),
+    )
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -40,11 +42,12 @@ fun InvestmentApp(model: PortfolioModel) {
     val formBackDispatcher = remember { FormBackDispatcher() }
     var privacyHintVisible by remember { mutableStateOf(false) }
     val privacyHintText = localized("To show numbers, turn off Hide numbers in Settings.")
-    val showPrivacyHint: () -> Unit = remember(model, privacyHintText, model.numbersHidden) {
-        fun() {
-            if (model.numbersHidden && !model.locked) privacyHintVisible = true
+    val showPrivacyHint: () -> Unit =
+        remember(model, privacyHintText, model.numbersHidden) {
+            fun() {
+                if (model.numbersHidden && !model.locked) privacyHintVisible = true
+            }
         }
-    }
     RefreshCapturedUi(privacyHintVisible)
     LaunchedEffect(model.numbersHidden, model.locked) {
         if (!model.numbersHidden || model.locked) privacyHintVisible = false
@@ -55,13 +58,19 @@ fun InvestmentApp(model: PortfolioModel) {
     var notificationPanel by rememberSaveable { mutableStateOf<String?>(null) }
     var securityNotificationId by rememberSaveable { mutableStateOf<String?>(null) }
     var showGuestChoice by rememberSaveable { mutableStateOf(false) }
-    var issueReportSource by remember(model.user?.text("id"), model.isGuest, model.locked) { mutableStateOf<String?>(null) }
+    var issueReportSource by
+        remember(model.user?.text("id"), model.isGuest, model.locked) { mutableStateOf<String?>(null) }
     var tab by rememberSaveable { mutableStateOf("Portfolio") }
-    var settingsPage by rememberSaveable(model.origin, model.user?.text("id"), model.guestPath) { mutableStateOf<String?>(null) }
+    var settingsPage by
+        rememberSaveable(model.origin, model.user?.text("id"), model.guestPath) { mutableStateOf<String?>(null) }
     var settingsSearch by rememberSaveable(model.origin, model.user?.text("id"), model.guestPath) { mutableStateOf("") }
-    var settingsSearchOpen by rememberSaveable(model.origin, model.user?.text("id"), model.guestPath) { mutableStateOf(false) }
+    var settingsSearchOpen by
+        rememberSaveable(model.origin, model.user?.text("id"), model.guestPath) { mutableStateOf(false) }
     LaunchedEffect(tab, model.locked) {
-        if (tab != "Settings" || model.locked) { settingsSearchOpen = false; settingsSearch = "" }
+        if (tab != "Settings" || model.locked) {
+            settingsSearchOpen = false
+            settingsSearch = ""
+        }
     }
     var documentSection by rememberSaveable(model.user?.text("id")) { mutableStateOf("Library") }
     var couponList by rememberSaveable { mutableStateOf(false) }
@@ -89,29 +98,53 @@ fun InvestmentApp(model: PortfolioModel) {
     val shareUi = rememberSaveableStateHolder()
     val documentUi = rememberSaveableStateHolder()
     val calendarUi = rememberSaveableStateHolder()
-    val calendarStateKey = "calendar:${model.origin}|${model.user?.text("id")}|${model.guestPath}|${model.guestViewRevision}"
-    val couponsStateKey = "coupons:${model.origin}|${model.user?.text("id")}|${model.guestPath}|${model.guestViewRevision}"
+    val calendarStateKey =
+        "calendar:${model.origin}|${model.user?.text("id")}|${model.guestPath}|${model.guestViewRevision}"
+    val couponsStateKey =
+        "coupons:${model.origin}|${model.user?.text("id")}|${model.guestPath}|${model.guestViewRevision}"
     fun openCalendarAt(date: kotlinx.datetime.LocalDate?) {
         // A calendar destination must not remain hidden behind a read-only child route.
         // Active forms keep their current screen/draft; the selected calendar waits underneath.
-        val editing = editor != null || equityEditor != null || shareOrderEditor != null || pendingEntry ||
-            model.applicationBidForm != null || model.backupRequested || model.cashLedgerRequested ||
-            model.guestMigration != null || notificationPanel == "target"
+        val editing =
+            editor != null ||
+                equityEditor != null ||
+                shareOrderEditor != null ||
+                pendingEntry ||
+                model.applicationBidForm != null ||
+                model.backupRequested ||
+                model.cashLedgerRequested ||
+                model.guestMigration != null ||
+                notificationPanel == "target"
         if (!editing) {
-            detail = null; shareDetail = null; sharePurchaseDetail = null; documentDetail = null
-            couponList = false; investmentHistory = false; missingDocuments = false
-            simulator = false; investmentTools = false; education = false
-            legalRoute = null; legalHistory = emptyList(); notificationPanel = null; securityNotificationId = null
+            detail = null
+            shareDetail = null
+            sharePurchaseDetail = null
+            documentDetail = null
+            couponList = false
+            investmentHistory = false
+            missingDocuments = false
+            simulator = false
+            investmentTools = false
+            education = false
+            legalRoute = null
+            legalHistory = emptyList()
+            notificationPanel = null
+            securityNotificationId = null
             model.closeDocumentPreview()
         }
         calendarUi.removeState(calendarStateKey)
-        calendarFocus = date?.toString(); tab = "Calendar"
+        calendarFocus = date?.toString()
+        tab = "Calendar"
     }
     HomeWidgetRouteEffects(model, ::openCalendarAt, showPrivacyHint)
     val preferences = rememberServerSettings()
     var showImportHint by rememberSaveable { mutableStateOf(!preferences.readImportHintDismissed()) }
-    var introductionRequested by rememberSaveable { mutableStateOf(!preferences.readOnboardingCompleted() && !model.locked && !model.isGuest) }
-    var brandIntroRequested by rememberSaveable { mutableStateOf(introductionRequested && !preferences.readBrandIntroCompleted()) }
+    var introductionRequested by rememberSaveable {
+        mutableStateOf(!preferences.readOnboardingCompleted() && !model.locked && !model.isGuest)
+    }
+    var brandIntroRequested by rememberSaveable {
+        mutableStateOf(introductionRequested && !preferences.readBrandIntroCompleted())
+    }
     var replayIntroduction by rememberSaveable { mutableStateOf(false) }
     fun finishIntroduction() {
         preferences.writeOnboardingCompleted(true)
@@ -124,55 +157,157 @@ fun InvestmentApp(model: PortfolioModel) {
         if (model.user != null && !introductionRequested && !replayIntroduction) finishIntroduction()
     }
     fun openGuestSettings() {
-        detail = null; shareDetail = null; documentDetail = null; editor = null; equityEditor = null; shareOrderEditor = null
-        couponList = false; investmentHistory = false; simulator = false; investmentTools = false; education = false
-        model.closeDocumentPreview(); tab = "Settings"
+        detail = null
+        shareDetail = null
+        documentDetail = null
+        editor = null
+        equityEditor = null
+        shareOrderEditor = null
+        couponList = false
+        investmentHistory = false
+        simulator = false
+        investmentTools = false
+        education = false
+        model.closeDocumentPreview()
+        tab = "Settings"
     }
     fun openNotificationInbox() {
-        tab = "Notifications"; notificationPanel = null; securityNotificationId = null
-        legalRoute = null; legalHistory = emptyList(); missingDocuments = false; pendingEntry = false
-        couponList = false; investmentHistory = false; documentDetail = null; detail = null; shareDetail = null; editor = null; equityEditor = null; shareOrderEditor = null
-        simulator = false; investmentTools = false; education = false
+        tab = "Notifications"
+        notificationPanel = null
+        securityNotificationId = null
+        legalRoute = null
+        legalHistory = emptyList()
+        missingDocuments = false
+        pendingEntry = false
+        couponList = false
+        investmentHistory = false
+        documentDetail = null
+        detail = null
+        shareDetail = null
+        editor = null
+        equityEditor = null
+        shareOrderEditor = null
+        simulator = false
+        investmentTools = false
+        education = false
         model.closeDocumentPreview()
     }
     val systemDark = isSystemInDarkTheme()
-    var theme by rememberSaveable { mutableStateOf(preferences.readTheme()?.takeIf { it in listOf("system", "light", "dark") } ?: "system") }
-    var chartStyle by rememberSaveable { mutableStateOf(preferences.readChartStyle()?.takeIf { it in listOf("area", "line", "bars") } ?: "area") }
+    var theme by rememberSaveable {
+        mutableStateOf(preferences.readTheme()?.takeIf { it in listOf("system", "light", "dark") } ?: "system")
+    }
+    var chartStyle by rememberSaveable {
+        mutableStateOf(preferences.readChartStyle()?.takeIf { it in listOf("area", "line", "bars") } ?: "area")
+    }
     RefreshCapturedUi(tab, AppLanguage.code, theme, chartStyle, legalRoute)
-    val dark = when (theme) { "light" -> false; "dark" -> true; else -> systemDark }
+    val dark =
+        when (theme) {
+            "light" -> false
+            "dark" -> true
+            else -> systemDark
+        }
     AccountPlatformEffects(model)
     NotificationRouteEffects(model, tab, ::openNotificationInbox)
     LaunchedEffect(model.user, model.sessionState, model.guestViewRevision) {
-        if (model.user == null) { couponList=false; documentDetail=null; notificationPurchase=null;notificationPanel=null;securityNotificationId=null; missingDocuments = false; pendingIssueId = null; pendingEntry = false; confirmationTarget = null; calendarFocus = null; investmentHistory = false; tab = "Portfolio"; detail = null; shareDetail = null; editor = null; equityEditor = null; shareOrderEditor = null; importReview = null; simulator = false; investmentTools = false; education = false }
+        if (model.user == null) {
+            couponList = false
+            documentDetail = null
+            notificationPurchase = null
+            notificationPanel = null
+            securityNotificationId = null
+            missingDocuments = false
+            pendingIssueId = null
+            pendingEntry = false
+            confirmationTarget = null
+            calendarFocus = null
+            investmentHistory = false
+            tab = "Portfolio"
+            detail = null
+            shareDetail = null
+            editor = null
+            equityEditor = null
+            shareOrderEditor = null
+            importReview = null
+            simulator = false
+            investmentTools = false
+            education = false
+        }
     }
     NoticeLifetimeEffects(model)
     fun showImportConversation() {
-        tab = "Documents"; documentSection = "Import"
-        notificationPanel = null; missingDocuments = false; investmentHistory = false
-        couponList = false; documentDetail = null; editor = null; equityEditor = null; shareOrderEditor = null; detail = null; shareDetail = null; pendingEntry = false
-        simulator = false; education = false
+        tab = "Documents"
+        documentSection = "Import"
+        notificationPanel = null
+        missingDocuments = false
+        investmentHistory = false
+        couponList = false
+        documentDetail = null
+        editor = null
+        equityEditor = null
+        shareOrderEditor = null
+        detail = null
+        shareDetail = null
+        pendingEntry = false
+        simulator = false
+        education = false
     }
     fun imported(review: JsonRecord) {
         importReview = review
         showImportConversation()
     }
     fun beginDocumentImport() {
-        if (model.isGuest) { model.selectGuestPdf(actions, engine); return }
+        if (model.isGuest) {
+            model.selectGuestPdf(actions, engine)
+            return
+        }
         confirmationTarget = null
         model.importPurchasePdf(actions, engine, completed = ::imported)
     }
-    LaunchedEffect(NativeAppActions.pending, model.user, model.isGuest, model.portfolioReady, model.locked,
-        model.busy, introductionRequested, brandIntroRequested, importReview, editor, equityEditor, shareOrderEditor, pendingEntry, model.documentPreview) {
+    LaunchedEffect(
+        NativeAppActions.pending,
+        model.user,
+        model.isGuest,
+        model.portfolioReady,
+        model.locked,
+        model.busy,
+        introductionRequested,
+        brandIntroRequested,
+        importReview,
+        editor,
+        equityEditor,
+        shareOrderEditor,
+        pendingEntry,
+        model.documentPreview,
+    ) {
         val requested = NativeAppActions.pending
         val ready = model.user != null || (model.isGuest && !model.sampleGuest && model.portfolioReady)
-        if (requested != null && ready && !model.locked && !model.busy && !introductionRequested && !brandIntroRequested &&
-            importReview == null && editor == null && equityEditor == null && shareOrderEditor == null && !pendingEntry && model.documentPreview == null && NativePdfInbox.pending == null) {
+        if (
+            requested != null &&
+                ready &&
+                !model.locked &&
+                !model.busy &&
+                !introductionRequested &&
+                !brandIntroRequested &&
+                importReview == null &&
+                editor == null &&
+                equityEditor == null &&
+                shareOrderEditor == null &&
+                !pendingEntry &&
+                model.documentPreview == null &&
+                NativePdfInbox.pending == null
+        ) {
             NativeAppActions.take()
             openNotificationInbox() // Close nested screens before selecting a new destination.
             when (requested) {
                 "calendar" -> openCalendarAt(bondSubscriptionDate(kotlin.time.Clock.System.now()))
-                "add-purchase" -> { tab = "Portfolio"; editor = JsonRecord() }
-                "import-pdf" -> { showImportConversation(); beginDocumentImport() }
+                "add-purchase" -> {
+                    tab = "Portfolio"
+                    editor = JsonRecord()
+                }
+                "import-pdf" -> {
+                    showImportConversation()
+                    beginDocumentImport()
+                }
             }
         }
     }
@@ -184,22 +319,54 @@ fun InvestmentApp(model: PortfolioModel) {
         }
     }
     LaunchedEffect(model.activeImportReceipt()?.state, importReview) {
-        if (model.activeImportReceipt()?.state in listOf(ImportState.SAVED, ImportState.EXISTS) && importReview != null) {
-            model.discardImportedPdf(importReview!!); importReview = null; confirmationTarget = null
+        if (
+            model.activeImportReceipt()?.state in listOf(ImportState.SAVED, ImportState.EXISTS) && importReview != null
+        ) {
+            model.discardImportedPdf(importReview!!)
+            importReview = null
+            confirmationTarget = null
         }
     }
-    fun uploadPendingPurchase(purchase: JsonRecord) = model.importPurchasePdf(actions, engine, bondOnly = true, targetPurchaseId = purchase.text("id")) { review ->
-        confirmationTarget = purchase.takeUnless { review.text("kind") == "statement" }
-        imported(review)
-    }
+    fun uploadPendingPurchase(purchase: JsonRecord) =
+        model.importPurchasePdf(actions, engine, bondOnly = true, targetPurchaseId = purchase.text("id")) { review ->
+            confirmationTarget = purchase.takeUnless { review.text("kind") == "statement" }
+            imported(review)
+        }
     val incomingPdf = NativePdfInbox.pending
-    LaunchedEffect(incomingPdf?.id, NativePdfInbox.requiresPreparation, model.user?.text("id"), model.locked, model.busy,
-        introductionRequested, importReview, editor, equityEditor, shareOrderEditor, pendingEntry, legalRoute, model.documentPreview) {
-        if (incomingPdf != null && !NativePdfInbox.requiresPreparation && model.user != null && !model.locked && !model.busy &&
-            !introductionRequested && model.documentPreview == null && importReview == null && editor == null && equityEditor == null && shareOrderEditor == null && !pendingEntry && legalRoute == null) {
+    LaunchedEffect(
+        incomingPdf?.id,
+        NativePdfInbox.requiresPreparation,
+        model.user?.text("id"),
+        model.locked,
+        model.busy,
+        introductionRequested,
+        importReview,
+        editor,
+        equityEditor,
+        shareOrderEditor,
+        pendingEntry,
+        legalRoute,
+        model.documentPreview,
+    ) {
+        if (
+            incomingPdf != null &&
+                !NativePdfInbox.requiresPreparation &&
+                model.user != null &&
+                !model.locked &&
+                !model.busy &&
+                !introductionRequested &&
+                model.documentPreview == null &&
+                importReview == null &&
+                editor == null &&
+                equityEditor == null &&
+                shareOrderEditor == null &&
+                !pendingEntry &&
+                legalRoute == null
+        ) {
             NativePdfInbox.take(incomingPdf.id)?.let { received ->
                 confirmationTarget = null
-                model.importPurchasePdf(ReceivedPdfActions(actions, received.bytes, received.fileName), engine) { review ->
+                model.importPurchasePdf(ReceivedPdfActions(actions, received.bytes, received.fileName), engine) { review
+                    ->
                     notificationPanel = null
                     imported(review)
                 }
@@ -208,360 +375,914 @@ fun InvestmentApp(model: PortfolioModel) {
     }
     LaunchedEffect(NativePdfInbox.pending?.id, NativePdfInbox.requiresPreparation, model.isGuest, model.busy) {
         val incoming = NativePdfInbox.pending
-        if (!NativePdfInbox.requiresPreparation && model.isGuest && !model.sampleGuest && !model.busy && model.guestImport?.review == null &&
-            model.guestImport?.previewBytes == null && incoming != null && model.portfolioReady) {
-            NativePdfInbox.take(incoming.id)?.let { model.selectGuestPdf(ReceivedPdfActions(actions, it.bytes, it.fileName), engine) }
+        if (
+            !NativePdfInbox.requiresPreparation &&
+                model.isGuest &&
+                !model.sampleGuest &&
+                !model.busy &&
+                model.guestImport?.review == null &&
+                model.guestImport?.previewBytes == null &&
+                incoming != null &&
+                model.portfolioReady
+        ) {
+            NativePdfInbox.take(incoming.id)?.let {
+                model.selectGuestPdf(ReceivedPdfActions(actions, it.bytes, it.fileName), engine)
+            }
         }
     }
-    LaunchedEffect(notificationPurchase,model.busy) {
-        val purchase=notificationPurchase
-        if(purchase!=null && !model.busy) {
-            notificationPurchase=null
+    LaunchedEffect(notificationPurchase, model.busy) {
+        val purchase = notificationPurchase
+        if (purchase != null && !model.busy) {
+            notificationPurchase = null
             if (purchase.text("status") == "submitted") uploadPendingPurchase(purchase) else detail = purchase
         }
     }
-    fun uploadShareOrderContract(order: JsonRecord) = model.importPurchasePdf(actions, engine,
-        targetPurchaseId = order.text("id").takeIf { it.isNotBlank() }?.let { "share-order:$it" }, completed = ::imported)
-    fun uploadMissing(item: JsonRecord) = model.importPurchasePdf(actions, engine, bondOnly = item.text("kind") == "bond", expectedStatement = item) { review ->
-        confirmationTarget = null
-        imported(review)
-    }
-    val colors = structCapitalColorScheme(dark)
-    CompositionLocalProvider(LocalFormBackDispatcher provides formBackDispatcher, LocalChartStyle provides chartStyle,
-        LocalNumbersHidden provides model.numbersConcealed,
-        LocalHiddenNumbersHint provides showPrivacyHint.takeIf { model.numbersHidden }) {
-    MaterialTheme(colorScheme = colors, typography = Typography()) {
-        if (incomingPdf != null && NativePdfInbox.requiresPreparation) {
-            PlatformSystemBarAppearance(dark)
-            PdfImportPreparationScreen(incomingPdf, continueImport = { NativePdfInbox.continueImport(incomingPdf.id) }, cancel = { NativePdfInbox.dismiss() })
-            return@MaterialTheme
-        }
-        if (showGuestChoice) GuestEntryDialog(close = { showGuestChoice = false }, choose = { path ->
-            if (model.enterGuest(path)) { showGuestChoice = false; finishIntroduction(); tab = "Portfolio" }
-        })
-        if (shouldShowIntroduction(introductionRequested, model.locked)) {
-            PlatformSystemBarAppearance(dark)
-            OnboardingScreen(replay = replayIntroduction,
-                animateBrand = brandIntroRequested,
-                brandFinished = {
-                    preferences.writeBrandIntroCompleted(true)
-                    brandIntroRequested = false
-                },
-                continueAsGuest = if (model.user == null) ({ showGuestChoice = true }) else null,
-                finish = { finishIntroduction(); model.startAccountSession() })
-            return@MaterialTheme
-        }
-        val guestImportActive = model.isGuest && (model.guestImport?.review != null || model.guestImport?.previewBytes != null)
-        val childScreen = model.applicationBidForm != null || model.cashLedgerRequested || model.backupRequested || model.guestMigration != null || guestImportActive || couponList || documentDetail != null || model.documentPreview != null || notificationPanel == "security" || legalRoute != null || missingDocuments || pendingEntry || investmentHistory || detail != null || shareDetail != null || editor != null || equityEditor != null || shareOrderEditor != null || simulator || investmentTools || education
-        val settingsNested = tab == "Settings" && settingsPage != null
-        val settingsHome = tab == "Settings" && !childScreen && settingsPage == null && !model.locked && (model.user != null || model.isGuest)
-        val settingsSearching = settingsHome && settingsSearchOpen
-        fun closeSettingsSearch() { settingsSearchOpen = false; settingsSearch = "" }
-        val nested = childScreen || settingsNested || tab == "Notifications"
-        val documentsHome = (model.user != null || model.isGuest) && !model.locked && !nested && tab == "Documents"
-        val importChat = !model.isGuest && documentsHome && documentSection == "Import"
-        val navigateBack = {
-            if (settingsSearching) { closeSettingsSearch() } else if (model.applicationBidForm != null) { model.closeApplicationBid() } else if (model.cashLedgerRequested) { model.cashLedgerRequested = false } else if (model.backupRequested) { model.backupRequested = false } else if (model.guestMigration != null) { if (model.guestMigration?.preview != null) { model.guestMigration?.closePreview(); Unit } else model.closeGuestMigration() } else if (guestImportActive) { if (model.guestImport?.previewBytes != null) model.guestImport.closePreview() else model.cancelGuestImport() } else if (model.documentPreview != null) { model.closeDocumentPreview() } else if (importChat) { documentSection = "Library" } else if (notificationPanel == "security") { notificationPanel=null;securityNotificationId=null } else if (legalRoute != null) {
-                legalRoute = legalHistory.lastOrNull()
-                legalHistory = legalHistory.dropLast(1)
-            } else if (equityEditor != null && sharePurchaseDetail != null) { equityEditor = null
-            } else if ((shareOrderEditor != null || equityEditor != null) && shareDetail != null) {
-                shareOrderEditor = null; equityEditor = null
-            } else if (sharePurchaseDetail != null) { sharePurchaseDetail = null
-            } else if (couponList && detail == null && shareDetail == null && editor == null && equityEditor == null && shareOrderEditor == null && model.documentPreview == null) { couponList = false
-            } else if (documentDetail != null && detail == null && shareDetail == null && editor == null && equityEditor == null && shareOrderEditor == null) { documentDetail = null
-            } else if (settingsNested && !childScreen) { settingsPage = null
-            } else if (tab == "Notifications" && !childScreen) { tab = "Portfolio" } else {
-                if (detail == null && shareDetail == null && editor == null && equityEditor == null && shareOrderEditor == null && importReview == null && !pendingEntry && !simulator && !investmentTools && !education) investmentHistory = false
-                missingDocuments = false; detail = null; shareDetail = null; editor = null; equityEditor = null; shareOrderEditor = null; pendingEntry = false; simulator = false; investmentTools = false; education = false
-            }
-        }
-        val back: () -> Unit = { formBackDispatcher.dispatch(navigateBack) }
-        if (model.user != null && !model.locked) {
-            StatementReconciliationDialog(model, ::uploadMissing)
-            when (notificationPanel) {
-                "report" -> PortfolioReportDialog(model) { notificationPanel = null }
-                "preferences" -> NotificationPreferencesDialog(model) { notificationPanel = null }
-            }
-            if (tab != "Settings") PortfolioReportProgressDialog(model)
-        }
-        val screenTitle = when {
-            model.applicationBidForm != null -> "Record bid"
-            model.cashLedgerRequested -> "Cash & transactions"
-            model.backupRequested -> "Encrypted backup"
-            model.guestMigration != null -> "Transfer Guest Data"
-            model.documentPreview != null -> model.documentPreview!!.title
-            notificationPanel == "security" -> "Sign-in activity"
-            legalRoute != null -> legalTitle(legalRoute!!)
-            missingDocuments -> "Missing documents"
-            pendingEntry -> "Pending purchase"
-            editor != null -> if (editor!!.text("id").isBlank()) "Add bond" else "Edit bond"
-            shareOrderEditor != null -> "Pending share order"
-            equityEditor != null -> if (equityEditor!!.text("id").isBlank()) "Add shares" else "Edit shares"
-            investmentTools -> "Investment outlook"
-            simulator -> "Simulator"
-            education -> "Learn"
-            detail != null -> "Bond details"
-            sharePurchaseDetail != null -> "Share purchase"
-            shareDetail != null -> "Share details"
-            documentDetail != null -> "Document details"
-            couponList -> "Coupons"
-            investmentHistory -> "All investments"
-            model.user == null && !model.isGuest -> "Inzira"
-            tab == "Settings" -> settingsDestinations(model.isGuest, model.user?.optBoolean("isOwner") == true,
-                model.isGuest && !model.sampleGuest, HomeWidgetBridge.available, NativePushBridge.available,
-                model.canDeleteAccount, model.secureSignInEnabled).firstOrNull { it.key == settingsPage }?.title ?: "Settings"
-            else -> destinations.firstOrNull { it.key == tab }?.label ?: tab
-        }
-        var supportMenuOpen by remember(screenTitle) { mutableStateOf(false) }
-        val portfolioHome = (model.user != null || model.isGuest) && !model.locked && !nested && tab == "Portfolio"
-        model.pdfImportProgress?.takeIf { model.user != null && !model.locked && model.activeImportId == null }?.let { progress ->
-            PdfImportProgressDialog(progress, model::cancelPdfImport)
-        }
-        PlatformSystemBarAppearance(dark)
-        PlatformBackHandler(nested || importChat || settingsSearching, back)
-        val investmentDetailsVisible = ((shareDetail != null && screenTitle in listOf("Share details", "Share purchase")) ||
-            (detail != null && screenTitle == "Bond details")) && model.documentPreview == null && !model.locked &&
-            (model.user != null || model.isGuest) && !guestImportActive
-        // Financial editors stay in this protected scene and must draw after the scaffold.
-        InvestmentDetailsBackdrop(enabled = investmentDetailsVisible) {
-        Scaffold(
-            modifier = if (issueReportSource != null) Modifier.clearAndSetSemantics {} else Modifier,
-            containerColor = if (investmentDetailsVisible) Color.Transparent else MaterialTheme.colorScheme.background,
-            contentColor = MaterialTheme.colorScheme.onBackground,
-            contentWindowInsets = if (portfolioHome) WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal) else ScaffoldDefaults.contentWindowInsets,
-            topBar = {
-                if (!portfolioHome && (model.user != null || model.isGuest || model.locked || nested)) TopAppBar(
-                    expandedHeight = if (settingsSearching) with(LocalDensity.current) {
-                        (MaterialTheme.typography.bodyLarge.lineHeight.toDp() + 16.dp).coerceAtLeast(TopAppBarDefaults.TopAppBarExpandedHeight)
-                    } else TopAppBarDefaults.TopAppBarExpandedHeight,
-                    title = {
-                        if (settingsSearching) SettingsToolbarSearch(settingsSearch) { settingsSearch = it }
-                        else if (documentsHome) DocumentHeader(documentSection, model.user?.text("email").orEmpty())
-                        else if (model.documentPreview != null) FinancialText(screenTitle, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        else AppText(screenTitle, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                    },
-                    navigationIcon = {
-                        if (settingsSearching) IconButton(onClick = ::closeSettingsSearch) { AppIcon(Icons.AutoMirrored.Filled.ArrowBack, "Close search") }
-                        else if (nested || importChat) IconButton(enabled = !model.isGuest || !model.busy, onClick = back) { AppIcon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
-                        else if (!model.locked) StructMark(Modifier.padding(start = 16.dp, end = 4.dp).size(40.dp))
-                    },
-                    actions = {
-                        if (!settingsSearching) {
-                            if (settingsHome) IconButton(onClick = { settingsSearchOpen = true }) { AppIcon(Icons.Outlined.Search, "Search settings") }
-                            if (!model.locked && model.user != null) SavedPortfolioStatus(model)
-                            if (model.documentPreview?.source?.text("category") == "Statement" && !model.locked) IconButton(enabled = !model.busy, onClick = {
-                                model.showStatementDocumentReview(model.documentPreview!!.source.text("id"))
-                            }) { AppIcon(Icons.Outlined.FactCheck, "Review statement records") }
-                            model.documentPreview?.source?.takeIf { it.text("category") == BOND_APPLICATION_CATEGORY }?.let { source ->
-                                val form = model.documents.firstOrNull { it.text("id") == source.text("id") } ?: source
-                                if (mayUploadBondApplication(model.user) && !model.locked) IconButton(enabled = !model.busy, onClick = {
-                                    model.refreshBondApplicationForm(form)
-                                }) { AppIcon(Icons.Outlined.Refresh, "Refresh form data") }
-                                val issue = model.calendar.firstOrNull { it.text("id") == form.optJSONObject("applicationForm")?.text("calendarId") }
-                                if (issue != null && applicationBidAllowed(form, issue, bondSubscriptionDate(kotlin.time.Clock.System.now()))) {
-                                    TextButton(enabled = !model.busy, onClick = { model.startApplicationBid(form) }) { AppText("Record bid") }
-                                }
-                            }
-                            if (model.documentPreview?.bytes != null) IconButton(enabled = !model.busy, onClick = {
-                                val preview = model.documentPreview!!
-                                model.documentAction { actions.sharePdf(preview.fileName, preview.bytes!!) }
-                            }) { AppIcon(Icons.Outlined.Share, "Share PDF") }
-                            else if (documentsHome && !model.isGuest) {
-                                TextButton(onClick = {
-                                    documentSection = if (documentSection == "Import") "Library" else "Import"
-                                    selectionFeedback()
-                                }) { AppText(if (documentSection == "Import") "Library" else "Chat", style = MaterialTheme.typography.labelLarge) }
-                            }
-                            else if (tab == "Calendar" && !childScreen && (model.user != null || model.isGuest) && !model.locked) {
-                                TextButton(modifier = Modifier.semantics { contentDescription = localized("View yearly coupons") }, onClick = { calendarUi.removeState(couponsStateKey); couponList = true }) { AppText("Coupons", style = MaterialTheme.typography.labelLarge) }
-                            }
-                            else if (tab == "Notifications" && !childScreen && model.user != null && !model.locked) {
-                                IconButton(onClick = { notificationPanel = "preferences" }) { AppIcon(Icons.Outlined.Tune, "Notification preferences") }
-                            }
-                            if (!model.locked) Box {
-                                IconButton(onClick = { supportMenuOpen = true }) { AppIcon(Icons.Outlined.MoreVert, "More options") }
-                                DropdownMenu(expanded = supportMenuOpen, onDismissRequest = { supportMenuOpen = false }) {
-                                    DropdownMenuItem(text = { AppText("Report a problem") }, onClick = {
-                                        supportMenuOpen = false
-                                        issueReportSource = issueReportScreenName(screenTitle, model.documentPreview != null)
-                                    })
-                                }
-                            }
-                        }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = if (investmentDetailsVisible) Color.Transparent else MaterialTheme.colorScheme.background,
-                        scrolledContainerColor = if (investmentDetailsVisible) Color.Transparent else MaterialTheme.colorScheme.background,
-                    )
-                )
-            },
-            floatingActionButton = {
-                if (documentsHome && documentSection == "Library" && !model.sampleGuest) ExtendedFloatingActionButton(
-                    onClick = {
-                        if (importReview != null || model.activeImportReceipt()?.state in listOf(ImportState.READING, ImportState.SAVING)) {
-                            showImportConversation()
-                        } else beginDocumentImport()
-                    },
-                    modifier = Modifier.semantics { contentDescription = localized("Add document") },
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                    icon = { AppIcon(Icons.Filled.Add, null) }, text = { AppText("Add document") }
-                )
-                else if ((model.user != null || model.isGuest) && !model.sampleGuest && !model.locked && !nested && tab == "Portfolio") ExtendedFloatingActionButton(
-                    onClick = {
-                        if (importReview != null || model.activeImportReceipt()?.state in listOf(ImportState.READING, ImportState.SAVING)) {
-                            tab = "Documents"; documentSection = "Import"
-                        } else beginDocumentImport()
-                    },
-                    modifier = Modifier.semantics { contentDescription = localized("Add purchase") },
-                    icon = { AppIcon(Icons.Filled.Add, null) }, text = { AppText("Add purchase") }
-                )
-            },
-            bottomBar = {
-                if ((model.user != null || model.isGuest) && !model.locked && !nested && !importChat && !(model.isGuest && (model.guestImport?.review != null || model.guestImport?.previewBytes != null))) NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
-                    destinations.forEach { destination ->
-                        val selected = tab == destination.key
-                        NavigationBarItem(
-                            selected = selected,
-                            onClick = { if (!selected) {
-                                tab = destination.key
-                                if (destination.key == "Documents") documentSection = "Library"
-                                if (destination.key == "Calendar") openCalendarAt(null)
-                                selectionFeedback()
-                            } },
-                            icon = { AppIcon(if (selected) destination.selectedIcon else destination.icon, contentDescription = null, modifier = Modifier.size(24.dp)) },
-                            label = { AppText(destination.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                            colors = NavigationBarItemDefaults.colors(indicatorColor = MaterialTheme.colorScheme.secondaryContainer)
-                        )
-                    }
-                }
-            }
-        ) { padding ->
-            // Scaffold padding already accounts for the bars; the IME must only add its remaining inset.
-            Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding().portfolioStatusBarFade(portfolioHome)) {
-                if (!portfolioHome) {
-                    AppLoadingLine(model.busy && !model.viewingSavedPortfolio)
-                    if (model.documentPreview == null || model.documentPreview?.bytes != null) model.error?.let { Notice(it, true) { model.error = null } }
-                    model.message?.let { Notice(it, false) { model.message = null } }
-                }
-                NativePdfInbox.error?.let { Notice(it, true, NativePdfInbox::dismissError) }
-                if (NativePdfInbox.pending != null) Notice(
-                    if (model.isGuest) "PDF received. Switch to your personal workspace or finish your current action to import it privately."
-                    else if (model.user == null || model.locked) "PDF received. Sign in or unlock to review and import it."
-                    else "PDF received. Finish your current action to review and import it.", false, NativePdfInbox::dismiss)
-                if (model.isGuest && !portfolioHome && !guestImportActive) GuestWorkspaceStatus(model, ::openGuestSettings)
-                if (model.isGuest) {
-                    model.guestStorageError?.let { Notice(it, true, model::dismissGuestStorageError) }
-                    model.guestImport?.failure?.let { Notice(it, true) { model.guestImport.clear() } }
-                    model.guestImport?.duplicate?.let { Notice("This PDF and its investment are already saved.", false) { model.guestImport.clear() } }
-                    if (model.busy && !guestImportActive) {
-                        LinearProgressIndicator(Modifier.fillMaxWidth())
-                        model.guestImport?.progress?.let { stage -> Row { AppText(stage, Modifier.weight(1f)); TextButton(onClick = model::cancelGuestImport) { AppText("Cancel") } } }
-                    }
-                }
-                when {
-                    model.applicationBidForm != null -> CompositionLocalProvider(LocalNumbersHidden provides model.numbersRevealBlocked) {
-                        ApplicationBidScreen(model, model.applicationBidForm!!) {
-                            tab = "Portfolio"; pendingEntry = false; pendingIssueId = null
-                            documentDetail = null; detail = null; shareDetail = null; investmentHistory = false; couponList = false
-                        }
-                    }
-                    model.cashLedgerRequested -> CashLedgerScreen(model)
-                    model.backupRequested -> EncryptedBackupScreen(model)
-                    model.documentPreview != null && (model.user != null || model.isGuest) && !model.locked -> PdfViewerScreen(model, model.documentPreview!!)
-                    legalRoute != null -> LegalScreen(legalRoute!!) { next ->
-                        legalHistory = legalHistory + legalRoute!!
-                        legalRoute = next
-                    }
-                    guestImportActive -> { GuestImportContent(model, engine) }
-                    model.locked -> UnlockScreen(model, continueAsGuest = { showGuestChoice = true }) { legalRoute = "hub" }
-                    model.user == null && !model.isGuest -> SignInScreen(model, continueAsGuest = { showGuestChoice = true }, openIssueReport = { issueReportSource = "Sign in" }) { legalRoute = "hub" }
-                    model.guestMigration != null -> GuestMigrationScreen(model, model.guestMigration!!)
-                    notificationPanel == "security" -> SignInActivityScreen(model, securityNotificationId)
-                    tab == "Notifications" && !childScreen -> NotificationsScreen(model, openPortfolio = { tab = "Portfolio" }, openNotification = { item ->
-                        when (notificationDestination(item)) {
-                            NotificationDestination.CALENDAR -> openCalendarAt(calendarDate(item.text("dueDate")))
-                            NotificationDestination.PURCHASE -> model.action {
-                                val result = model.readPurchase(item.text("purchaseId"))
-                                notificationPurchase = result.getJSONObject("purchase")
-                            }
-                            NotificationDestination.DOCUMENT -> model.action {
-                                val row = model.readStatementItem(item.text("statementId"))
-                                if (row == null) model.message = "This document reminder has already been resolved."
-                                else model.showStatementRecordReview(row)
-                            }
-                            NotificationDestination.ISSUANCE -> model.openDocumentPreview(JsonRecord().put("id",item.text("documentId"))
-                                .put("downloadUrl","/api/bonds/documents/${item.text("documentId")}").put("label","Bond issuance results"))
-                            NotificationDestination.SECURITY -> { securityNotificationId = item.text("id"); notificationPanel = "security" }
-                            NotificationDestination.TARGET -> notificationPanel = "target"
-                            NotificationDestination.REPORT -> notificationPanel = "report"
-                            null -> Unit
-                        }
-                    })
-                    missingDocuments -> MissingDocumentsScreen(model, ::uploadMissing)
-                    pendingEntry -> CompositionLocalProvider(LocalNumbersHidden provides model.numbersRevealBlocked) {
-                        PendingBondScreen(model, pendingIssueId) { pendingEntry = false; pendingIssueId = null; tab = "Portfolio" }
-                    }
-                    tab == "Settings" && !childScreen -> SettingsScreen(model, theme, changeTheme = { value -> theme = value; preferences.writeTheme(value) },
-                        chartStyle = chartStyle, changeChartStyle = { value -> chartStyle = value; preferences.writeChartStyle(value) },
-                        openSimulator = { simulator = true }, openEducation = { education = true }, openBond = { detail = it }, openLegal = { legalRoute = "hub" }, openAbout = { legalRoute = "about" }, openIntroduction = { brandIntroRequested = true; replayIntroduction = true; introductionRequested = true }, openInvestmentTools = { investmentTools = true }, openSignInActivity = { securityNotificationId = null; notificationPanel = "security" }, openGuest = { showGuestChoice = true }, openIssueReport = { issueReportSource = "Settings" },
-                        page = settingsPage, openPage = { settingsPage = it }, search = settingsSearch)
-                    editor != null -> PurchaseEditor(model, editor!!, { editor = null })
-                    shareOrderEditor != null -> ShareOrderScreen(model, shareOrderEditor!!, { shareOrderEditor = null }, recordExecution = { equityEditor = it; shareOrderEditor = null }, uploadContract = ::uploadShareOrderContract)
-                    equityEditor != null -> EquityEditor(model, equityEditor!!, { equityEditor = null; shareOrderEditor = null }, pendingOrder = if (model.user != null) ({ shareOrderEditor = JsonRecord(); equityEditor = null }) else null)
-                    investmentTools -> InvestmentToolsScreen(model, openCalendar = { date -> investmentTools = false; openCalendarAt(date) },
-                        openHistory = { investmentTools = false; investmentHistory = true })
-                    simulator -> SimulatorScreen(model, engine) { simulator = false }
-                    education -> EducationScreen(model) { education = false }
-                    detail != null -> {
-                        val purchase = model.purchases.firstOrNull { it.text("id") == detail!!.text("id") } ?: detail!!
-                        BondDetailsScreen(model, purchase, engine, { confirmationTarget = purchase; imported(it) },
-                            { detail = null }, { editor = purchase; detail = null })
-                    }
-                    sharePurchaseDetail != null -> SharePurchaseDetailsScreen(model, sharePurchaseDetail!!, edit = { equityEditor = it }, back = { sharePurchaseDetail = null })
-                    shareDetail != null -> shareUi.SaveableStateProvider("shares:${model.origin}|${model.user?.text("id")}|${model.guestPath}|${model.guestViewRevision}|${shareDetail!!.text("ticker")}|${shareDetail!!.text("currency")}") {
-                        ShareDetailsScreen(model, shareDetail!!,
-                            managePending = if (model.user != null && !model.isGuest) ({ shareOrderEditor = it }) else null,
-                            uploadPendingContract = if (model.user != null && !model.isGuest) ::uploadShareOrderContract else null,
-                            openPurchase = { sharePurchaseDetail = it })
-                    }
-                    documentDetail != null -> DocumentDetailsScreen(model, documentDetail!!, openBond = { detail = it }, openShare = { shareDetail = it })
-                    couponList -> calendarUi.SaveableStateProvider(couponsStateKey) { YearlyCouponsScreen(model, openBond = { detail = it }) }
-                    investmentHistory -> InvestmentHistoryScreen(model, openShare = { shareDetail = it }) { detail = it }
-                    tab == "Portfolio" -> PortfolioScreen(model, openNotifications = { if (model.isGuest) openGuestSettings() else openNotificationInbox() }, unreadNotifications = model.unreadNotifications, openShare = { shareDetail = it }, uploadPending = ::uploadPendingPurchase, openMissing = ::uploadMissing, allMissing = { missingDocuments = true }, seeAll = { investmentHistory = true },
-                        openCalendar = ::openCalendarAt, detail = { detail = it }, addBond = { editor = JsonRecord() }, addShare = { equityEditor = JsonRecord() }, editShareOrder = { shareOrderEditor = it }, addTemporaryBond = { pendingIssueId = null; pendingEntry = true })
-                    tab == "Calendar" -> calendarUi.SaveableStateProvider(calendarStateKey) { CalendarScreen(model, initialDate = calendarFocus?.let(::calendarDate), addTemporaryPurchase = { issue -> pendingIssueId = issue.text("id"); pendingEntry = true }) }
-                    tab == "Documents" && model.isGuest -> DocumentsScreen(model, openBond = { detail = it }, openShare = { shareDetail = it }, openDetails = { documentDetail = it })
-                    tab == "Documents" -> documentUi.SaveableStateProvider("documents:${model.origin}|${model.user?.text("id")}|${model.guestPath}|${model.guestViewRevision}") { DocumentsHub(model, engine, importReview, confirmationTarget,
-                        section = documentSection, changeSection = { documentSection = it },
-                        showHint = showImportHint, dismissHint = { showImportHint = false; preferences.writeImportHintDismissed(true) },
-                        beginImport = ::beginDocumentImport,
-                        reviewed = ::imported, done = { importReview = null; confirmationTarget = null; detail = null },
-                        openPurchase = { id -> model.action {
-                            require(id.matches(Regex("[A-Za-z0-9_-]{1,120}"))) { "Check the purchase details." }
-                            val row = model.purchases.firstOrNull { it.text("id") == id }
-                                ?: model.readPurchase(id).optJSONObject("purchase")
-                            require(row != null) { "Check the purchase details." }; detail = row
-                        } }, openMissing = { missingDocuments = true }, openBond = { detail = it }, openShare = { shareDetail = it }, openDetails = { documentDetail = it }) }
-                    tab == "Stocks" -> StocksScreen(model, openShare = { shareDetail = it })
-                }
-            }
-        }
-        if (model.user != null && !model.locked && notificationPanel == "target") {
-            InvestmentTargetDialog(model) { notificationPanel = null }
-        }
-        if (!model.locked) issueReportSource?.let { source ->
-            IssueReportScreen(source, close = { issueReportSource = null })
-        }
-        }
-        if (privacyHintVisible && model.numbersHidden && !model.locked) AlertDialog(
-            onDismissRequest = { privacyHintVisible = false },
-            icon = { AppIcon(Icons.Outlined.VisibilityOff, null) },
-            title = { AppText("Numbers are hidden") },
-            text = { AppText(privacyHintText) },
-            confirmButton = { TextButton(onClick = { privacyHintVisible = false }) { AppText("Got it") } }
+    fun uploadShareOrderContract(order: JsonRecord) =
+        model.importPurchasePdf(
+            actions,
+            engine,
+            targetPurchaseId = order.text("id").takeIf { it.isNotBlank() }?.let { "share-order:$it" },
+            completed = ::imported,
         )
-    }
+    fun uploadMissing(item: JsonRecord) =
+        model.importPurchasePdf(actions, engine, bondOnly = item.text("kind") == "bond", expectedStatement = item) {
+            review ->
+            confirmationTarget = null
+            imported(review)
+        }
+    val colors = structCapitalColorScheme(dark)
+    CompositionLocalProvider(
+        LocalFormBackDispatcher provides formBackDispatcher,
+        LocalChartStyle provides chartStyle,
+        LocalNumbersHidden provides model.numbersConcealed,
+        LocalHiddenNumbersHint provides showPrivacyHint.takeIf { model.numbersHidden },
+    ) {
+        MaterialTheme(colorScheme = colors, typography = Typography()) {
+            if (incomingPdf != null && NativePdfInbox.requiresPreparation) {
+                PlatformSystemBarAppearance(dark)
+                PdfImportPreparationScreen(
+                    incomingPdf,
+                    continueImport = { NativePdfInbox.continueImport(incomingPdf.id) },
+                    cancel = { NativePdfInbox.dismiss() },
+                )
+                return@MaterialTheme
+            }
+            if (showGuestChoice)
+                GuestEntryDialog(
+                    close = { showGuestChoice = false },
+                    choose = { path ->
+                        if (model.enterGuest(path)) {
+                            showGuestChoice = false
+                            finishIntroduction()
+                            tab = "Portfolio"
+                        }
+                    },
+                )
+            if (shouldShowIntroduction(introductionRequested, model.locked)) {
+                PlatformSystemBarAppearance(dark)
+                OnboardingScreen(
+                    replay = replayIntroduction,
+                    animateBrand = brandIntroRequested,
+                    brandFinished = {
+                        preferences.writeBrandIntroCompleted(true)
+                        brandIntroRequested = false
+                    },
+                    continueAsGuest = if (model.user == null) ({ showGuestChoice = true }) else null,
+                    finish = {
+                        finishIntroduction()
+                        model.startAccountSession()
+                    },
+                )
+                return@MaterialTheme
+            }
+            val guestImportActive =
+                model.isGuest && (model.guestImport?.review != null || model.guestImport?.previewBytes != null)
+            val childScreen =
+                model.applicationBidForm != null ||
+                    model.cashLedgerRequested ||
+                    model.backupRequested ||
+                    model.guestMigration != null ||
+                    guestImportActive ||
+                    couponList ||
+                    documentDetail != null ||
+                    model.documentPreview != null ||
+                    notificationPanel == "security" ||
+                    legalRoute != null ||
+                    missingDocuments ||
+                    pendingEntry ||
+                    investmentHistory ||
+                    detail != null ||
+                    shareDetail != null ||
+                    editor != null ||
+                    equityEditor != null ||
+                    shareOrderEditor != null ||
+                    simulator ||
+                    investmentTools ||
+                    education
+            val settingsNested = tab == "Settings" && settingsPage != null
+            val settingsHome =
+                tab == "Settings" &&
+                    !childScreen &&
+                    settingsPage == null &&
+                    !model.locked &&
+                    (model.user != null || model.isGuest)
+            val settingsSearching = settingsHome && settingsSearchOpen
+            fun closeSettingsSearch() {
+                settingsSearchOpen = false
+                settingsSearch = ""
+            }
+            val nested = childScreen || settingsNested || tab == "Notifications"
+            val documentsHome = (model.user != null || model.isGuest) && !model.locked && !nested && tab == "Documents"
+            val importChat = !model.isGuest && documentsHome && documentSection == "Import"
+            val navigateBack = {
+                if (settingsSearching) {
+                    closeSettingsSearch()
+                } else if (model.applicationBidForm != null) {
+                    model.closeApplicationBid()
+                } else if (model.cashLedgerRequested) {
+                    model.cashLedgerRequested = false
+                } else if (model.backupRequested) {
+                    model.backupRequested = false
+                } else if (model.guestMigration != null) {
+                    if (model.guestMigration?.preview != null) {
+                        model.guestMigration?.closePreview()
+                        Unit
+                    } else model.closeGuestMigration()
+                } else if (guestImportActive) {
+                    if (model.guestImport?.previewBytes != null) model.guestImport.closePreview()
+                    else model.cancelGuestImport()
+                } else if (model.documentPreview != null) {
+                    model.closeDocumentPreview()
+                } else if (importChat) {
+                    documentSection = "Library"
+                } else if (notificationPanel == "security") {
+                    notificationPanel = null
+                    securityNotificationId = null
+                } else if (legalRoute != null) {
+                    legalRoute = legalHistory.lastOrNull()
+                    legalHistory = legalHistory.dropLast(1)
+                } else if (equityEditor != null && sharePurchaseDetail != null) {
+                    equityEditor = null
+                } else if ((shareOrderEditor != null || equityEditor != null) && shareDetail != null) {
+                    shareOrderEditor = null
+                    equityEditor = null
+                } else if (sharePurchaseDetail != null) {
+                    sharePurchaseDetail = null
+                } else if (
+                    couponList &&
+                        detail == null &&
+                        shareDetail == null &&
+                        editor == null &&
+                        equityEditor == null &&
+                        shareOrderEditor == null &&
+                        model.documentPreview == null
+                ) {
+                    couponList = false
+                } else if (
+                    documentDetail != null &&
+                        detail == null &&
+                        shareDetail == null &&
+                        editor == null &&
+                        equityEditor == null &&
+                        shareOrderEditor == null
+                ) {
+                    documentDetail = null
+                } else if (settingsNested && !childScreen) {
+                    settingsPage = null
+                } else if (tab == "Notifications" && !childScreen) {
+                    tab = "Portfolio"
+                } else {
+                    if (
+                        detail == null &&
+                            shareDetail == null &&
+                            editor == null &&
+                            equityEditor == null &&
+                            shareOrderEditor == null &&
+                            importReview == null &&
+                            !pendingEntry &&
+                            !simulator &&
+                            !investmentTools &&
+                            !education
+                    )
+                        investmentHistory = false
+                    missingDocuments = false
+                    detail = null
+                    shareDetail = null
+                    editor = null
+                    equityEditor = null
+                    shareOrderEditor = null
+                    pendingEntry = false
+                    simulator = false
+                    investmentTools = false
+                    education = false
+                }
+            }
+            val back: () -> Unit = { formBackDispatcher.dispatch(navigateBack) }
+            if (model.user != null && !model.locked) {
+                StatementReconciliationDialog(model, ::uploadMissing)
+                when (notificationPanel) {
+                    "report" -> PortfolioReportDialog(model) { notificationPanel = null }
+                    "preferences" -> NotificationPreferencesDialog(model) { notificationPanel = null }
+                }
+                if (tab != "Settings") PortfolioReportProgressDialog(model)
+            }
+            val screenTitle =
+                when {
+                    model.applicationBidForm != null -> "Record bid"
+                    model.cashLedgerRequested -> "Cash & transactions"
+                    model.backupRequested -> "Encrypted backup"
+                    model.guestMigration != null -> "Transfer Guest Data"
+                    model.documentPreview != null -> model.documentPreview!!.title
+                    notificationPanel == "security" -> "Sign-in activity"
+                    legalRoute != null -> legalTitle(legalRoute!!)
+                    missingDocuments -> "Missing documents"
+                    pendingEntry -> "Pending purchase"
+                    editor != null -> if (editor!!.text("id").isBlank()) "Add bond" else "Edit bond"
+                    shareOrderEditor != null -> "Pending share order"
+                    equityEditor != null -> if (equityEditor!!.text("id").isBlank()) "Add shares" else "Edit shares"
+                    investmentTools -> "Investment outlook"
+                    simulator -> "Simulator"
+                    education -> "Learn"
+                    detail != null -> "Bond details"
+                    sharePurchaseDetail != null -> "Share purchase"
+                    shareDetail != null -> "Share details"
+                    documentDetail != null -> "Document details"
+                    couponList -> "Coupons"
+                    investmentHistory -> "All investments"
+                    model.user == null && !model.isGuest -> "Inzira"
+                    tab == "Settings" ->
+                        settingsDestinations(
+                                model.isGuest,
+                                model.user?.optBoolean("isOwner") == true,
+                                model.isGuest && !model.sampleGuest,
+                                HomeWidgetBridge.available,
+                                NativePushBridge.available,
+                                model.canDeleteAccount,
+                                model.secureSignInEnabled,
+                            )
+                            .firstOrNull { it.key == settingsPage }
+                            ?.title ?: "Settings"
+                    else -> destinations.firstOrNull { it.key == tab }?.label ?: tab
+                }
+            var supportMenuOpen by remember(screenTitle) { mutableStateOf(false) }
+            val portfolioHome = (model.user != null || model.isGuest) && !model.locked && !nested && tab == "Portfolio"
+            model.pdfImportProgress
+                ?.takeIf { model.user != null && !model.locked && model.activeImportId == null }
+                ?.let { progress ->
+                    PdfImportProgressDialog(progress, model::cancelPdfImport)
+                }
+            PlatformSystemBarAppearance(dark)
+            PlatformBackHandler(nested || importChat || settingsSearching, back)
+            val investmentDetailsVisible =
+                ((shareDetail != null && screenTitle in listOf("Share details", "Share purchase")) ||
+                    (detail != null && screenTitle == "Bond details")) &&
+                    model.documentPreview == null &&
+                    !model.locked &&
+                    (model.user != null || model.isGuest) &&
+                    !guestImportActive
+            // Financial editors stay in this protected scene and must draw after the scaffold.
+            InvestmentDetailsBackdrop(enabled = investmentDetailsVisible) {
+                Scaffold(
+                    modifier = if (issueReportSource != null) Modifier.clearAndSetSemantics {} else Modifier,
+                    containerColor =
+                        if (investmentDetailsVisible) Color.Transparent else MaterialTheme.colorScheme.background,
+                    contentColor = MaterialTheme.colorScheme.onBackground,
+                    contentWindowInsets =
+                        if (portfolioHome) WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
+                        else ScaffoldDefaults.contentWindowInsets,
+                    topBar = {
+                        if (!portfolioHome && (model.user != null || model.isGuest || model.locked || nested))
+                            TopAppBar(
+                                expandedHeight =
+                                    if (settingsSearching)
+                                        with(LocalDensity.current) {
+                                            (MaterialTheme.typography.bodyLarge.lineHeight.toDp() + 16.dp)
+                                                .coerceAtLeast(TopAppBarDefaults.TopAppBarExpandedHeight)
+                                        }
+                                    else TopAppBarDefaults.TopAppBarExpandedHeight,
+                                title = {
+                                    if (settingsSearching) SettingsToolbarSearch(settingsSearch) { settingsSearch = it }
+                                    else if (documentsHome)
+                                        DocumentHeader(documentSection, model.user?.text("email").orEmpty())
+                                    else if (model.documentPreview != null)
+                                        FinancialText(
+                                            screenTitle,
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    else
+                                        AppText(
+                                            screenTitle,
+                                            style = MaterialTheme.typography.titleLarge,
+                                            fontWeight = FontWeight.SemiBold,
+                                        )
+                                },
+                                navigationIcon = {
+                                    if (settingsSearching)
+                                        IconButton(onClick = ::closeSettingsSearch) {
+                                            AppIcon(Icons.AutoMirrored.Filled.ArrowBack, "Close search")
+                                        }
+                                    else if (nested || importChat)
+                                        IconButton(enabled = !model.isGuest || !model.busy, onClick = back) {
+                                            AppIcon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
+                                        }
+                                    else if (!model.locked)
+                                        StructMark(Modifier.padding(start = 16.dp, end = 4.dp).size(40.dp))
+                                },
+                                actions = {
+                                    if (!settingsSearching) {
+                                        if (settingsHome)
+                                            IconButton(onClick = { settingsSearchOpen = true }) {
+                                                AppIcon(Icons.Outlined.Search, "Search settings")
+                                            }
+                                        if (!model.locked && model.user != null) SavedPortfolioStatus(model)
+                                        if (
+                                            model.documentPreview?.source?.text("category") == "Statement" &&
+                                                !model.locked
+                                        )
+                                            IconButton(
+                                                enabled = !model.busy,
+                                                onClick = {
+                                                    model.showStatementDocumentReview(
+                                                        model.documentPreview!!.source.text("id"),
+                                                    )
+                                                },
+                                            ) {
+                                                AppIcon(Icons.Outlined.FactCheck, "Review statement records")
+                                            }
+                                        model.documentPreview
+                                            ?.source
+                                            ?.takeIf { it.text("category") == BOND_APPLICATION_CATEGORY }
+                                            ?.let { source ->
+                                                val form =
+                                                    model.documents.firstOrNull { it.text("id") == source.text("id") }
+                                                        ?: source
+                                                if (mayUploadBondApplication(model.user) && !model.locked)
+                                                    IconButton(
+                                                        enabled = !model.busy,
+                                                        onClick = {
+                                                            model.refreshBondApplicationForm(form)
+                                                        },
+                                                    ) {
+                                                        AppIcon(Icons.Outlined.Refresh, "Refresh form data")
+                                                    }
+                                                val issue =
+                                                    model.calendar.firstOrNull {
+                                                        it.text("id") ==
+                                                            form.optJSONObject("applicationForm")?.text("calendarId")
+                                                    }
+                                                if (
+                                                    issue != null &&
+                                                        applicationBidAllowed(
+                                                            form,
+                                                            issue,
+                                                            bondSubscriptionDate(kotlin.time.Clock.System.now()),
+                                                        )
+                                                ) {
+                                                    TextButton(
+                                                        enabled = !model.busy,
+                                                        onClick = { model.startApplicationBid(form) },
+                                                    ) {
+                                                        AppText("Record bid")
+                                                    }
+                                                }
+                                            }
+                                        if (model.documentPreview?.bytes != null)
+                                            IconButton(
+                                                enabled = !model.busy,
+                                                onClick = {
+                                                    val preview = model.documentPreview!!
+                                                    model.documentAction {
+                                                        actions.sharePdf(preview.fileName, preview.bytes!!)
+                                                    }
+                                                },
+                                            ) {
+                                                AppIcon(Icons.Outlined.Share, "Share PDF")
+                                            }
+                                        else if (documentsHome && !model.isGuest) {
+                                            TextButton(
+                                                onClick = {
+                                                    documentSection =
+                                                        if (documentSection == "Import") "Library" else "Import"
+                                                    selectionFeedback()
+                                                },
+                                            ) {
+                                                AppText(
+                                                    if (documentSection == "Import") "Library" else "Chat",
+                                                    style = MaterialTheme.typography.labelLarge,
+                                                )
+                                            }
+                                        } else if (
+                                            tab == "Calendar" &&
+                                                !childScreen &&
+                                                (model.user != null || model.isGuest) &&
+                                                !model.locked
+                                        ) {
+                                            TextButton(
+                                                modifier =
+                                                    Modifier.semantics {
+                                                        contentDescription = localized("View yearly coupons")
+                                                    },
+                                                onClick = {
+                                                    calendarUi.removeState(couponsStateKey)
+                                                    couponList = true
+                                                },
+                                            ) {
+                                                AppText("Coupons", style = MaterialTheme.typography.labelLarge)
+                                            }
+                                        } else if (
+                                            tab == "Notifications" &&
+                                                !childScreen &&
+                                                model.user != null &&
+                                                !model.locked
+                                        ) {
+                                            IconButton(onClick = { notificationPanel = "preferences" }) {
+                                                AppIcon(Icons.Outlined.Tune, "Notification preferences")
+                                            }
+                                        }
+                                        if (!model.locked)
+                                            Box {
+                                                IconButton(onClick = { supportMenuOpen = true }) {
+                                                    AppIcon(Icons.Outlined.MoreVert, "More options")
+                                                }
+                                                DropdownMenu(
+                                                    expanded = supportMenuOpen,
+                                                    onDismissRequest = { supportMenuOpen = false },
+                                                ) {
+                                                    DropdownMenuItem(
+                                                        text = { AppText("Report a problem") },
+                                                        onClick = {
+                                                            supportMenuOpen = false
+                                                            issueReportSource =
+                                                                issueReportScreenName(
+                                                                    screenTitle,
+                                                                    model.documentPreview != null,
+                                                                )
+                                                        },
+                                                    )
+                                                }
+                                            }
+                                    }
+                                },
+                                colors =
+                                    TopAppBarDefaults.topAppBarColors(
+                                        containerColor =
+                                            if (investmentDetailsVisible) Color.Transparent
+                                            else MaterialTheme.colorScheme.background,
+                                        scrolledContainerColor =
+                                            if (investmentDetailsVisible) Color.Transparent
+                                            else MaterialTheme.colorScheme.background,
+                                    ),
+                            )
+                    },
+                    floatingActionButton = {
+                        if (documentsHome && documentSection == "Library" && !model.sampleGuest)
+                            ExtendedFloatingActionButton(
+                                onClick = {
+                                    if (
+                                        importReview != null ||
+                                            model.activeImportReceipt()?.state in
+                                                listOf(ImportState.READING, ImportState.SAVING)
+                                    ) {
+                                        showImportConversation()
+                                    } else beginDocumentImport()
+                                },
+                                modifier = Modifier.semantics { contentDescription = localized("Add document") },
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary,
+                                icon = { AppIcon(Icons.Filled.Add, null) },
+                                text = { AppText("Add document") },
+                            )
+                        else if (
+                            (model.user != null || model.isGuest) &&
+                                !model.sampleGuest &&
+                                !model.locked &&
+                                !nested &&
+                                tab == "Portfolio"
+                        )
+                            ExtendedFloatingActionButton(
+                                onClick = {
+                                    if (
+                                        importReview != null ||
+                                            model.activeImportReceipt()?.state in
+                                                listOf(ImportState.READING, ImportState.SAVING)
+                                    ) {
+                                        tab = "Documents"
+                                        documentSection = "Import"
+                                    } else beginDocumentImport()
+                                },
+                                modifier = Modifier.semantics { contentDescription = localized("Add purchase") },
+                                icon = { AppIcon(Icons.Filled.Add, null) },
+                                text = { AppText("Add purchase") },
+                            )
+                    },
+                    bottomBar = {
+                        if (
+                            (model.user != null || model.isGuest) &&
+                                !model.locked &&
+                                !nested &&
+                                !importChat &&
+                                !(model.isGuest &&
+                                    (model.guestImport?.review != null || model.guestImport?.previewBytes != null))
+                        )
+                            NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
+                                destinations.forEach { destination ->
+                                    val selected = tab == destination.key
+                                    NavigationBarItem(
+                                        selected = selected,
+                                        onClick = {
+                                            if (!selected) {
+                                                tab = destination.key
+                                                if (destination.key == "Documents") documentSection = "Library"
+                                                if (destination.key == "Calendar") openCalendarAt(null)
+                                                selectionFeedback()
+                                            }
+                                        },
+                                        icon = {
+                                            AppIcon(
+                                                if (selected) destination.selectedIcon else destination.icon,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(24.dp),
+                                            )
+                                        },
+                                        label = {
+                                            AppText(destination.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        },
+                                        colors =
+                                            NavigationBarItemDefaults.colors(
+                                                indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
+                                            ),
+                                    )
+                                }
+                            }
+                    },
+                ) { padding ->
+                    // Scaffold padding already accounts for the bars; the IME must only add its remaining inset.
+                    Column(
+                        Modifier.fillMaxSize()
+                            .padding(padding)
+                            .consumeWindowInsets(padding)
+                            .imePadding()
+                            .portfolioStatusBarFade(portfolioHome),
+                    ) {
+                        if (!portfolioHome) {
+                            AppLoadingLine(model.busy && !model.viewingSavedPortfolio)
+                            if (model.documentPreview == null || model.documentPreview?.bytes != null)
+                                model.error?.let { Notice(it, true) { model.error = null } }
+                            model.message?.let { Notice(it, false) { model.message = null } }
+                        }
+                        NativePdfInbox.error?.let { Notice(it, true, NativePdfInbox::dismissError) }
+                        if (NativePdfInbox.pending != null)
+                            Notice(
+                                if (model.isGuest)
+                                    "PDF received. Switch to your personal workspace or finish your current action to import it privately."
+                                else if (model.user == null || model.locked)
+                                    "PDF received. Sign in or unlock to review and import it."
+                                else "PDF received. Finish your current action to review and import it.",
+                                false,
+                                NativePdfInbox::dismiss,
+                            )
+                        if (model.isGuest && !portfolioHome && !guestImportActive)
+                            GuestWorkspaceStatus(model, ::openGuestSettings)
+                        if (model.isGuest) {
+                            model.guestStorageError?.let { Notice(it, true, model::dismissGuestStorageError) }
+                            model.guestImport?.failure?.let { Notice(it, true) { model.guestImport.clear() } }
+                            model.guestImport?.duplicate?.let {
+                                Notice("This PDF and its investment are already saved.", false) {
+                                    model.guestImport.clear()
+                                }
+                            }
+                            if (model.busy && !guestImportActive) {
+                                LinearProgressIndicator(Modifier.fillMaxWidth())
+                                model.guestImport?.progress?.let { stage ->
+                                    Row {
+                                        AppText(stage, Modifier.weight(1f))
+                                        TextButton(onClick = model::cancelGuestImport) { AppText("Cancel") }
+                                    }
+                                }
+                            }
+                        }
+                        when {
+                            model.applicationBidForm != null ->
+                                CompositionLocalProvider(LocalNumbersHidden provides model.numbersRevealBlocked) {
+                                    ApplicationBidScreen(model, model.applicationBidForm!!) {
+                                        tab = "Portfolio"
+                                        pendingEntry = false
+                                        pendingIssueId = null
+                                        documentDetail = null
+                                        detail = null
+                                        shareDetail = null
+                                        investmentHistory = false
+                                        couponList = false
+                                    }
+                                }
+                            model.cashLedgerRequested -> CashLedgerScreen(model)
+                            model.backupRequested -> EncryptedBackupScreen(model)
+                            model.documentPreview != null && (model.user != null || model.isGuest) && !model.locked ->
+                                PdfViewerScreen(model, model.documentPreview!!)
+                            legalRoute != null ->
+                                LegalScreen(legalRoute!!) { next ->
+                                    legalHistory = legalHistory + legalRoute!!
+                                    legalRoute = next
+                                }
+                            guestImportActive -> {
+                                GuestImportContent(model, engine)
+                            }
+                            model.locked ->
+                                UnlockScreen(model, continueAsGuest = { showGuestChoice = true }) { legalRoute = "hub" }
+                            model.user == null && !model.isGuest ->
+                                SignInScreen(
+                                    model,
+                                    continueAsGuest = { showGuestChoice = true },
+                                    openIssueReport = { issueReportSource = "Sign in" },
+                                ) {
+                                    legalRoute = "hub"
+                                }
+                            model.guestMigration != null -> GuestMigrationScreen(model, model.guestMigration!!)
+                            notificationPanel == "security" -> SignInActivityScreen(model, securityNotificationId)
+                            tab == "Notifications" && !childScreen ->
+                                NotificationsScreen(
+                                    model,
+                                    openPortfolio = { tab = "Portfolio" },
+                                    openNotification = { item ->
+                                        when (notificationDestination(item)) {
+                                            NotificationDestination.CALENDAR ->
+                                                openCalendarAt(calendarDate(item.text("dueDate")))
+                                            NotificationDestination.PURCHASE ->
+                                                model.action {
+                                                    val result = model.readPurchase(item.text("purchaseId"))
+                                                    notificationPurchase = result.getJSONObject("purchase")
+                                                }
+                                            NotificationDestination.DOCUMENT ->
+                                                model.action {
+                                                    val row = model.readStatementItem(item.text("statementId"))
+                                                    if (row == null)
+                                                        model.message =
+                                                            "This document reminder has already been resolved."
+                                                    else model.showStatementRecordReview(row)
+                                                }
+                                            NotificationDestination.ISSUANCE ->
+                                                model.openDocumentPreview(
+                                                    JsonRecord()
+                                                        .put("id", item.text("documentId"))
+                                                        .put(
+                                                            "downloadUrl",
+                                                            "/api/bonds/documents/${item.text("documentId")}",
+                                                        )
+                                                        .put("label", "Bond issuance results"),
+                                                )
+                                            NotificationDestination.SECURITY -> {
+                                                securityNotificationId = item.text("id")
+                                                notificationPanel = "security"
+                                            }
+                                            NotificationDestination.TARGET -> notificationPanel = "target"
+                                            NotificationDestination.REPORT -> notificationPanel = "report"
+                                            null -> Unit
+                                        }
+                                    },
+                                )
+                            missingDocuments -> MissingDocumentsScreen(model, ::uploadMissing)
+                            pendingEntry ->
+                                CompositionLocalProvider(LocalNumbersHidden provides model.numbersRevealBlocked) {
+                                    PendingBondScreen(model, pendingIssueId) {
+                                        pendingEntry = false
+                                        pendingIssueId = null
+                                        tab = "Portfolio"
+                                    }
+                                }
+                            tab == "Settings" && !childScreen ->
+                                SettingsScreen(
+                                    model,
+                                    theme,
+                                    changeTheme = { value ->
+                                        theme = value
+                                        preferences.writeTheme(value)
+                                    },
+                                    chartStyle = chartStyle,
+                                    changeChartStyle = { value ->
+                                        chartStyle = value
+                                        preferences.writeChartStyle(value)
+                                    },
+                                    openSimulator = { simulator = true },
+                                    openEducation = { education = true },
+                                    openBond = { detail = it },
+                                    openLegal = { legalRoute = "hub" },
+                                    openAbout = { legalRoute = "about" },
+                                    openIntroduction = {
+                                        brandIntroRequested = true
+                                        replayIntroduction = true
+                                        introductionRequested = true
+                                    },
+                                    openInvestmentTools = { investmentTools = true },
+                                    openSignInActivity = {
+                                        securityNotificationId = null
+                                        notificationPanel = "security"
+                                    },
+                                    openGuest = { showGuestChoice = true },
+                                    openIssueReport = { issueReportSource = "Settings" },
+                                    page = settingsPage,
+                                    openPage = { settingsPage = it },
+                                    search = settingsSearch,
+                                )
+                            editor != null -> PurchaseEditor(model, editor!!, { editor = null })
+                            shareOrderEditor != null ->
+                                ShareOrderScreen(
+                                    model,
+                                    shareOrderEditor!!,
+                                    { shareOrderEditor = null },
+                                    recordExecution = {
+                                        equityEditor = it
+                                        shareOrderEditor = null
+                                    },
+                                    uploadContract = ::uploadShareOrderContract,
+                                )
+                            equityEditor != null ->
+                                EquityEditor(
+                                    model,
+                                    equityEditor!!,
+                                    {
+                                        equityEditor = null
+                                        shareOrderEditor = null
+                                    },
+                                    pendingOrder =
+                                        if (model.user != null)
+                                            ({
+                                                shareOrderEditor = JsonRecord()
+                                                equityEditor = null
+                                            })
+                                        else null,
+                                )
+                            investmentTools ->
+                                InvestmentToolsScreen(
+                                    model,
+                                    openCalendar = { date ->
+                                        investmentTools = false
+                                        openCalendarAt(date)
+                                    },
+                                    openHistory = {
+                                        investmentTools = false
+                                        investmentHistory = true
+                                    },
+                                )
+                            simulator -> SimulatorScreen(model, engine) { simulator = false }
+                            education -> EducationScreen(model) { education = false }
+                            detail != null -> {
+                                val purchase =
+                                    model.purchases.firstOrNull { it.text("id") == detail!!.text("id") } ?: detail!!
+                                BondDetailsScreen(
+                                    model,
+                                    purchase,
+                                    engine,
+                                    {
+                                        confirmationTarget = purchase
+                                        imported(it)
+                                    },
+                                    { detail = null },
+                                    {
+                                        editor = purchase
+                                        detail = null
+                                    },
+                                )
+                            }
+                            sharePurchaseDetail != null ->
+                                SharePurchaseDetailsScreen(
+                                    model,
+                                    sharePurchaseDetail!!,
+                                    edit = { equityEditor = it },
+                                    back = { sharePurchaseDetail = null },
+                                )
+                            shareDetail != null ->
+                                shareUi.SaveableStateProvider(
+                                    "shares:${model.origin}|${model.user?.text("id")}|${model.guestPath}|${model.guestViewRevision}|${shareDetail!!.text("ticker")}|${shareDetail!!.text("currency")}",
+                                ) {
+                                    ShareDetailsScreen(
+                                        model,
+                                        shareDetail!!,
+                                        managePending =
+                                            if (model.user != null && !model.isGuest) ({ shareOrderEditor = it })
+                                            else null,
+                                        uploadPendingContract =
+                                            if (model.user != null && !model.isGuest) ::uploadShareOrderContract
+                                            else null,
+                                        openPurchase = { sharePurchaseDetail = it },
+                                    )
+                                }
+                            documentDetail != null ->
+                                DocumentDetailsScreen(
+                                    model,
+                                    documentDetail!!,
+                                    openBond = { detail = it },
+                                    openShare = { shareDetail = it },
+                                )
+                            couponList ->
+                                calendarUi.SaveableStateProvider(couponsStateKey) {
+                                    YearlyCouponsScreen(model, openBond = { detail = it })
+                                }
+                            investmentHistory ->
+                                InvestmentHistoryScreen(model, openShare = { shareDetail = it }) { detail = it }
+                            tab == "Portfolio" ->
+                                PortfolioScreen(
+                                    model,
+                                    openNotifications = {
+                                        if (model.isGuest) openGuestSettings() else openNotificationInbox()
+                                    },
+                                    unreadNotifications = model.unreadNotifications,
+                                    openShare = { shareDetail = it },
+                                    uploadPending = ::uploadPendingPurchase,
+                                    openMissing = ::uploadMissing,
+                                    allMissing = { missingDocuments = true },
+                                    seeAll = { investmentHistory = true },
+                                    openCalendar = ::openCalendarAt,
+                                    detail = { detail = it },
+                                    addBond = { editor = JsonRecord() },
+                                    addShare = { equityEditor = JsonRecord() },
+                                    editShareOrder = { shareOrderEditor = it },
+                                    addTemporaryBond = {
+                                        pendingIssueId = null
+                                        pendingEntry = true
+                                    },
+                                )
+                            tab == "Calendar" ->
+                                calendarUi.SaveableStateProvider(calendarStateKey) {
+                                    CalendarScreen(
+                                        model,
+                                        initialDate = calendarFocus?.let(::calendarDate),
+                                        addTemporaryPurchase = { issue ->
+                                            pendingIssueId = issue.text("id")
+                                            pendingEntry = true
+                                        },
+                                    )
+                                }
+                            tab == "Documents" && model.isGuest ->
+                                DocumentsScreen(
+                                    model,
+                                    openBond = { detail = it },
+                                    openShare = { shareDetail = it },
+                                    openDetails = { documentDetail = it },
+                                )
+                            tab == "Documents" ->
+                                documentUi.SaveableStateProvider(
+                                    "documents:${model.origin}|${model.user?.text("id")}|${model.guestPath}|${model.guestViewRevision}",
+                                ) {
+                                    DocumentsHub(
+                                        model,
+                                        engine,
+                                        importReview,
+                                        confirmationTarget,
+                                        section = documentSection,
+                                        changeSection = { documentSection = it },
+                                        showHint = showImportHint,
+                                        dismissHint = {
+                                            showImportHint = false
+                                            preferences.writeImportHintDismissed(true)
+                                        },
+                                        beginImport = ::beginDocumentImport,
+                                        reviewed = ::imported,
+                                        done = {
+                                            importReview = null
+                                            confirmationTarget = null
+                                            detail = null
+                                        },
+                                        openPurchase = { id ->
+                                            model.action {
+                                                require(id.matches(Regex("[A-Za-z0-9_-]{1,120}"))) {
+                                                    "Check the purchase details."
+                                                }
+                                                val row =
+                                                    model.purchases.firstOrNull { it.text("id") == id }
+                                                        ?: model.readPurchase(id).optJSONObject("purchase")
+                                                require(row != null) { "Check the purchase details." }
+                                                detail = row
+                                            }
+                                        },
+                                        openMissing = { missingDocuments = true },
+                                        openBond = { detail = it },
+                                        openShare = { shareDetail = it },
+                                        openDetails = { documentDetail = it },
+                                    )
+                                }
+                            tab == "Stocks" -> StocksScreen(model, openShare = { shareDetail = it })
+                        }
+                    }
+                }
+                if (model.user != null && !model.locked && notificationPanel == "target") {
+                    InvestmentTargetDialog(model) { notificationPanel = null }
+                }
+                if (!model.locked)
+                    issueReportSource?.let { source ->
+                        IssueReportScreen(source, close = { issueReportSource = null })
+                    }
+            }
+            if (privacyHintVisible && model.numbersHidden && !model.locked)
+                AlertDialog(
+                    onDismissRequest = { privacyHintVisible = false },
+                    icon = { AppIcon(Icons.Outlined.VisibilityOff, null) },
+                    title = { AppText("Numbers are hidden") },
+                    text = { AppText(privacyHintText) },
+                    confirmButton = { TextButton(onClick = { privacyHintVisible = false }) { AppText("Got it") } },
+                )
+        }
     }
 }

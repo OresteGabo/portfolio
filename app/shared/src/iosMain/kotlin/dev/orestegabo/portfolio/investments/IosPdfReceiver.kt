@@ -1,4 +1,5 @@
 @file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
+
 package dev.orestegabo.portfolio.investments
 
 import kotlinx.cinterop.*
@@ -10,25 +11,46 @@ object IosPdfReceiver {
     /** A share extension's private staged file is removed only after it reaches the normal inbox. */
     fun receiveQueued(url: String, deliveryId: String, fileName: String, completed: (Boolean) -> Unit) {
         val file = NSURL.URLWithString(url)
-        if (file == null || !file.fileURL) { completed(true); return }
+        if (file == null || !file.fileURL) {
+            completed(true)
+            return
+        }
         scope.launch {
             var remove = false
             try {
                 val bytes = readIosSharedPdf(file)
                 remove = NativePdfInbox.offer(bytes, deliveryId, fileName)
-            } catch (cancelled: CancellationException) { throw cancelled }
-              catch (failure: Exception) { NativePdfInbox.reject(userErrorMessage(failure, "Could not open the selected PDF.")); remove = true }
-            finally { completed(remove) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                NativePdfInbox.reject(userErrorMessage(failure, "Could not open the selected PDF."))
+                remove = true
+            } finally {
+                completed(remove)
+            }
         }
     }
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
     fun receive(url: String) {
         val file = NSURL.URLWithString(url)
-        if (file == null || !file.fileURL) { NativePdfInbox.reject("Could not open the selected PDF."); return }
+        if (file == null || !file.fileURL) {
+            NativePdfInbox.reject("Could not open the selected PDF.")
+            return
+        }
         scope.launch {
-            try { NativePdfInbox.offer(readIosSharedPdf(file), NSUUID().UUIDString, file.lastPathComponent ?: "Shared PDF") }
-            catch (cancelled: CancellationException) { throw cancelled }
-            catch (failure: Exception) { NativePdfInbox.reject(userErrorMessage(failure, "Could not open the selected PDF.")) }
+            try {
+                NativePdfInbox.offer(
+                    readIosSharedPdf(file),
+                    NSUUID().UUIDString,
+                    file.lastPathComponent ?: "Shared PDF",
+                )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                NativePdfInbox.reject(userErrorMessage(failure, "Could not open the selected PDF."))
+            }
         }
     }
 }
@@ -46,7 +68,10 @@ internal suspend fun readIosSharedPdf(file: NSURL): ByteArray {
                 val buffer = ByteArray(8192)
                 while (true) {
                     ensureActive()
-                    val count = buffer.usePinned { stream.read(it.addressOf(0).reinterpret(), maxLength = buffer.size.toULong()) }.toInt()
+                    val count =
+                        buffer
+                            .usePinned { stream.read(it.addressOf(0).reinterpret(), maxLength = buffer.size.toULong()) }
+                            .toInt()
                     require(count >= 0) { "Could not read the selected PDF." }
                     if (count == 0) break
                     total += count
@@ -55,9 +80,14 @@ internal suspend fun readIosSharedPdf(file: NSURL): ByteArray {
                 }
                 ByteArray(total).also { output ->
                     var offset = 0
-                    chunks.forEach { it.copyInto(output, offset); offset += it.size }
+                    chunks.forEach {
+                        it.copyInto(output, offset)
+                        offset += it.size
+                    }
                 }
-            } finally { stream.close() }
+            } finally {
+                stream.close()
+            }
         }
     } finally {
         if (access) file.stopAccessingSecurityScopedResource()

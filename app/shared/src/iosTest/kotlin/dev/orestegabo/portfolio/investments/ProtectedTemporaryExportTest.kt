@@ -1,16 +1,19 @@
 @file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
+
 package dev.orestegabo.portfolio.investments
 
+import kotlin.test.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.test.runTest
 import platform.Foundation.*
-import kotlin.test.*
 
 class ProtectedTemporaryExportTest {
     private val bytes = "%PDF-1.7 synthetic export\n%%EOF".encodeToByteArray()
-    private val files get() = NSFileManager.defaultManager
+    private val files
+        get() = NSFileManager.defaultManager
 
-    @Test fun stagingIsBoundedProtectedAndRemovedAfterUseWithoutChangingCallerBytes() = runTest {
+    @Test
+    fun stagingIsBoundedProtectedAndRemovedAfterUseWithoutChangingCallerBytes() = runTest {
         val original = bytes.copyOf()
         var directory: String? = null
         withProtectedTemporaryExport("../../outside.pdf", bytes) { url ->
@@ -25,22 +28,29 @@ class ProtectedTemporaryExportTest {
             val attrs = assertNotNull(files.attributesOfItemAtPath(path, null))
             val protection = attrs[NSFileProtectionKey]
             if (protection != null) assertEquals(NSFileProtectionComplete, protection.toString())
-            else assertNotNull(NSProcessInfo.processInfo.environment["SIMULATOR_UDID"],
-                "Physical devices must expose protection metadata; simulator lock enforcement is not claimed.")
+            else
+                assertNotNull(
+                    NSProcessInfo.processInfo.environment["SIMULATOR_UDID"],
+                    "Physical devices must expose protection metadata; simulator lock enforcement is not claimed.",
+                )
         }
         assertFalse(files.fileExistsAtPath(assertNotNull(directory)))
         assertContentEquals(original, bytes)
     }
 
-    @Test fun failureAndCancellationBothRemoveOwnedStaging() = runTest {
+    @Test
+    fun failureAndCancellationBothRemoveOwnedStaging() = runTest {
         var directory: String? = null
         val failure = IllegalStateException("Synthetic recipient failure")
-        assertSame(failure, assertFailsWith<IllegalStateException> {
-            withProtectedTemporaryExport("proof.pdf", bytes) { url ->
-                directory = url.URLByDeletingLastPathComponent?.path
-                throw failure
-            }
-        })
+        assertSame(
+            failure,
+            assertFailsWith<IllegalStateException> {
+                withProtectedTemporaryExport("proof.pdf", bytes) { url ->
+                    directory = url.URLByDeletingLastPathComponent?.path
+                    throw failure
+                }
+            },
+        )
         assertFalse(files.fileExistsAtPath(assertNotNull(directory)))
         val entered = CompletableDeferred<Unit>()
         val job = launch {
@@ -50,17 +60,20 @@ class ProtectedTemporaryExportTest {
                 awaitCancellation()
             }
         }
-        entered.await(); job.cancelAndJoin()
+        entered.await()
+        job.cancelAndJoin()
         assertFalse(files.fileExistsAtPath(assertNotNull(directory)))
     }
 
-    @Test fun legitimateShareAndBackupNamesKeepTheirExtensions() = runTest {
+    @Test
+    fun legitimateShareAndBackupNamesKeepTheirExtensions() = runTest {
         for (name in listOf("x".repeat(120) + ".pdf", "Inzira-local-backup.scbackup")) {
             withProtectedTemporaryExport(name, bytes) { url -> assertEquals(name, url.lastPathComponent) }
         }
     }
 
-    @Test fun staleCleanupRemovesOnlyOwnedExpiredDirectories() = runTest {
+    @Test
+    fun staleCleanupRemovesOnlyOwnedExpiredDirectories() = runTest {
         var expired: String? = null
         var foreign: String? = null
         try {
@@ -70,7 +83,13 @@ class ProtectedTemporaryExportTest {
                 foreign = "$root/keep-unrelated"
                 for (path in listOf(assertNotNull(expired), assertNotNull(foreign))) {
                     assertTrue(files.createDirectoryAtPath(path, false, null, null))
-                    assertTrue(files.setAttributes(mapOf<Any?, Any?>(NSFileModificationDate to NSDate.dateWithTimeIntervalSince1970(1.0)), path, null))
+                    assertTrue(
+                        files.setAttributes(
+                            mapOf<Any?, Any?>(NSFileModificationDate to NSDate.dateWithTimeIntervalSince1970(1.0)),
+                            path,
+                            null,
+                        ),
+                    )
                 }
             }
             withProtectedTemporaryExport("..", bytes) { url ->

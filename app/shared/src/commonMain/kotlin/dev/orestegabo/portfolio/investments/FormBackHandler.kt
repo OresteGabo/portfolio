@@ -9,9 +9,21 @@ internal class FormBackDispatcher {
     private var owner: Any? = null
     private var handler: (() -> Unit)? = null
 
-    fun install(owner: Any, handler: () -> Unit) { this.owner = owner; this.handler = handler }
-    fun remove(owner: Any) { if (this.owner === owner) { this.owner = null; handler = null } }
-    fun dispatch(fallback: () -> Unit) { (handler ?: fallback)() }
+    fun install(owner: Any, handler: () -> Unit) {
+        this.owner = owner
+        this.handler = handler
+    }
+
+    fun remove(owner: Any) {
+        if (this.owner === owner) {
+            this.owner = null
+            handler = null
+        }
+    }
+
+    fun dispatch(fallback: () -> Unit) {
+        (handler ?: fallback)()
+    }
 }
 
 internal val LocalFormBackDispatcher = staticCompositionLocalOf<FormBackDispatcher?> { null }
@@ -37,10 +49,25 @@ internal fun rememberFormBackHandler(dirty: Boolean, busy: Boolean, back: () -> 
         onDispose { dispatcher?.remove(owner) }
     }
     PlatformBackHandler(true, request)
-    if (confirmDiscard) AlertDialog(onDismissRequest = { confirmDiscard = false },
-        title = { AppText("Discard changes?") },
-        text = { AppText("Your unsaved changes will be lost. Saved investments will not change.") },
-        confirmButton = { TextButton(enabled = !busy, onClick = { if (!currentBusy) { confirmDiscard = false; currentBack() } }) { AppText("Discard changes") } },
-        dismissButton = { TextButton(onClick = { confirmDiscard = false }) { AppText("Keep editing") } })
+    if (confirmDiscard)
+        AlertDialog(
+            onDismissRequest = { confirmDiscard = false },
+            title = { AppText("Discard changes?") },
+            text = { AppText("Your unsaved changes will be lost. Saved investments will not change.") },
+            confirmButton = {
+                TextButton(
+                    enabled = !busy,
+                    onClick = {
+                        if (!currentBusy) {
+                            confirmDiscard = false
+                            currentBack()
+                        }
+                    },
+                ) {
+                    AppText("Discard changes")
+                }
+            },
+            dismissButton = { TextButton(onClick = { confirmDiscard = false }) { AppText("Keep editing") } },
+        )
     return request
 }

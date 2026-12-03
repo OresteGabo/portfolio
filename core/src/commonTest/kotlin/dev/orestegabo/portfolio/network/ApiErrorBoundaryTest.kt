@@ -6,13 +6,13 @@ import io.ktor.client.network.sockets.ConnectTimeoutException
 import io.ktor.client.network.sockets.SocketTimeoutException
 import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.http.*
+import kotlin.test.*
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.TimeoutCancellationException
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
-import kotlin.test.*
+import kotlinx.coroutines.withTimeout
 
 class ApiErrorBoundaryTest {
     private val secret = "PRIVATE_DIAGNOSTIC https://private.example.test/?token=SECRET"
@@ -25,11 +25,19 @@ class ApiErrorBoundaryTest {
         UnlockPerformance.sink = events::add
         try {
             block(events)
-            assertTrue(events.none { it.contains("PRIVATE_DIAGNOSTIC") || it.contains("SECRET") || it.contains("private.example") })
-        } finally { UnlockPerformance.enabled = enabled; UnlockPerformance.sink = sink }
+            assertTrue(
+                events.none {
+                    it.contains("PRIVATE_DIAGNOSTIC") || it.contains("SECRET") || it.contains("private.example")
+                },
+            )
+        } finally {
+            UnlockPerformance.enabled = enabled
+            UnlockPerformance.sink = sink
+        }
     }
 
-    @Test fun malformedSuccessfulResponsesHaveASafeTypedBoundaryAndKeepDecoderCauses() = runTest {
+    @Test
+    fun malformedSuccessfulResponsesHaveASafeTypedBoundaryAndKeepDecoderCauses() = runTest {
         for (raw in listOf("<html>$secret</html>", "[]", "null", "123")) {
             val api = PortfolioApi("https://errors.example.test", MockEngine { respond(raw) })
             try {
@@ -37,17 +45,36 @@ class ApiErrorBoundaryTest {
                 assertEquals(ApiResponseException.MESSAGE, failure.message)
                 assertIs<IllegalArgumentException>(failure.cause)
                 assertFalse(failure.message.orEmpty().contains("SECRET"))
-            } finally { api.close() }
+            } finally {
+                api.close()
+            }
         }
         val empty = PortfolioApi("https://errors.example.test", MockEngine { respond("") })
-        try { assertEquals("{}", empty.request("/api/bonds/purchases").toString()) } finally { empty.close() }
+        try {
+            assertEquals("{}", empty.request("/api/bonds/purchases").toString())
+        } finally {
+            empty.close()
+        }
     }
 
-    @Test fun requestConnectAndSocketTimeoutsHaveSafeMessagesAndPreserveCauses() = runTest {
-        for (cause in listOf(HttpRequestTimeoutException(secret, 1), ConnectTimeoutException(secret), SocketTimeoutException(secret))) {
+    @Test
+    fun requestConnectAndSocketTimeoutsHaveSafeMessagesAndPreserveCauses() = runTest {
+        for (cause in
+            listOf(
+                HttpRequestTimeoutException(secret, 1),
+                ConnectTimeoutException(secret),
+                SocketTimeoutException(secret),
+            )) {
             diagnostics { events ->
                 var calls = 0
-                val api = PortfolioApi("https://errors.example.test", MockEngine { calls++; throw cause })
+                val api =
+                    PortfolioApi(
+                        "https://errors.example.test",
+                        MockEngine {
+                            calls++
+                            throw cause
+                        },
+                    )
                 try {
                     val failure = assertFailsWith<ApiTimeoutException> { api.request("/api/bonds/purchases", "POST") }
                     // Ktor/coroutines may copy transport exceptions during stack-trace recovery.
@@ -57,12 +84,15 @@ class ApiErrorBoundaryTest {
                     assertEquals(ApiTimeoutException.MESSAGE, failure.message)
                     assertEquals(1, calls) // An uncertain write is never replayed automatically.
                     assertTrue(events.any { it.contains("stage=http_POST") && it.contains("outcome=timeout") })
-                } finally { api.close() }
+                } finally {
+                    api.close()
+                }
             }
         }
     }
 
-    @Test fun ownerCancellationAndUnexpectedProgrammingErrorsAreNotReclassified() = runTest {
+    @Test
+    fun ownerCancellationAndUnexpectedProgrammingErrorsAreNotReclassified() = runTest {
         for (cause in listOf(CancellationException(secret), IllegalStateException(secret), AssertionError(secret))) {
             diagnostics { events ->
                 val api = PortfolioApi("https://errors.example.test", MockEngine { throw cause })
@@ -72,18 +102,24 @@ class ApiErrorBoundaryTest {
                     assertEquals(cause.message, propagated.message)
                     val expected = if (cause is CancellationException) "cancelled" else "failed"
                     assertTrue(events.any { it.contains("stage=http_GET") && it.contains("outcome=$expected") })
-                } finally { api.close() }
+                } finally {
+                    api.close()
+                }
             }
         }
     }
 
-    @Test fun parentDeadlineRemainsCancellationAndTheClientCanHandleAnExplicitLaterRequest() = runTest {
+    @Test
+    fun parentDeadlineRemainsCancellationAndTheClientCanHandleAnExplicitLaterRequest() = runTest {
         diagnostics { events ->
             var calls = 0
-            val engine = MockEngine(MockEngineConfig().apply {
-                dispatcher = StandardTestDispatcher(testScheduler)
-                addHandler { if (++calls == 1) awaitCancellation() else respond("{\"ok\":true}") }
-            })
+            val engine =
+                MockEngine(
+                    MockEngineConfig().apply {
+                        dispatcher = StandardTestDispatcher(testScheduler)
+                        addHandler { if (++calls == 1) awaitCancellation() else respond("{\"ok\":true}") }
+                    },
+                )
             val api = PortfolioApi("https://errors.example.test", engine)
             try {
                 assertFailsWith<TimeoutCancellationException> {
@@ -93,17 +129,25 @@ class ApiErrorBoundaryTest {
                 assertTrue(events.any { it.contains("outcome=cancelled") })
                 assertTrue(api.request("/api/bonds/purchases").optBoolean("ok"))
                 assertEquals(2, calls)
-            } finally { api.close() }
+            } finally {
+                api.close()
+            }
         }
     }
 
-    @Test fun retryIsExplicitAndHttpStatusBehaviorRemainsIntact() = runTest {
+    @Test
+    fun retryIsExplicitAndHttpStatusBehaviorRemainsIntact() = runTest {
         diagnostics { events ->
             var calls = 0
-            val api = PortfolioApi("https://errors.example.test", MockEngine {
-                calls++
-                if (calls == 1) respond("{\"error\":\"$secret\"}", HttpStatusCode.ServiceUnavailable) else respond("{\"ok\":true}")
-            })
+            val api =
+                PortfolioApi(
+                    "https://errors.example.test",
+                    MockEngine {
+                        calls++
+                        if (calls == 1) respond("{\"error\":\"$secret\"}", HttpStatusCode.ServiceUnavailable)
+                        else respond("{\"ok\":true}")
+                    },
+                )
             try {
                 assertEquals(503, assertFailsWith<ApiException> { api.request("/api/bonds/purchases") }.status)
                 assertEquals(1, calls)
@@ -111,36 +155,55 @@ class ApiErrorBoundaryTest {
                 assertEquals(2, calls)
                 assertTrue(events.any { it.contains("outcome=503") })
                 assertTrue(events.any { it.contains("outcome=200") })
-            } finally { api.close() }
+            } finally {
+                api.close()
+            }
         }
     }
 
-    @Test fun responseReadFailureIsNotReportedAsSuccessfulHttpOutcome() = runTest {
+    @Test
+    fun responseReadFailureIsNotReportedAsSuccessfulHttpOutcome() = runTest {
         diagnostics { events ->
-            val api = PortfolioApi("https://errors.example.test", MockEngine {
-                respond("{}", headers = headersOf(HttpHeaders.ContentLength, "99999999"))
-            })
+            val api =
+                PortfolioApi(
+                    "https://errors.example.test",
+                    MockEngine {
+                        respond("{}", headers = headersOf(HttpHeaders.ContentLength, "99999999"))
+                    },
+                )
             try {
                 assertFailsWith<IllegalArgumentException> { api.request("/api/bonds/documents") }
                 assertTrue(events.any { it.contains("stage=http_GET") && it.contains("outcome=failed") })
                 assertFalse(events.any { it.contains("outcome=200") })
-            } finally { api.close() }
+            } finally {
+                api.close()
+            }
         }
     }
 
-    @Test fun measuredCancellationAndProgrammingFailureKeepTheirIdentityAndOutcome() = runTest {
+    @Test
+    fun measuredCancellationAndProgrammingFailureKeepTheirIdentityAndOutcome() = runTest {
         diagnostics { events ->
             val cancelled = CancellationException(secret)
-            assertSame(cancelled, assertFailsWith<CancellationException> {
-                UnlockPerformance.measure("json_decode") { throw cancelled }
-            })
-            assertSame(cancelled, assertFailsWith<CancellationException> {
-                UnlockPerformance.measureSync("json_encode") { throw cancelled }
-            })
+            assertSame(
+                cancelled,
+                assertFailsWith<CancellationException> {
+                    UnlockPerformance.measure("json_decode") { throw cancelled }
+                },
+            )
+            assertSame(
+                cancelled,
+                assertFailsWith<CancellationException> {
+                    UnlockPerformance.measureSync("json_encode") { throw cancelled }
+                },
+            )
             val unexpected = IllegalStateException(secret)
-            assertSame(unexpected, assertFailsWith<IllegalStateException> {
-                UnlockPerformance.measure("json_decode") { throw unexpected }
-            })
+            assertSame(
+                unexpected,
+                assertFailsWith<IllegalStateException> {
+                    UnlockPerformance.measure("json_decode") { throw unexpected }
+                },
+            )
             assertEquals(2, events.count { it.contains("outcome=cancelled") })
             assertEquals(1, events.count { it.contains("outcome=failed") })
         }

@@ -1,19 +1,21 @@
 @file:OptIn(androidx.compose.ui.InternalComposeUiApi::class, kotlinx.cinterop.ExperimentalForeignApi::class)
+
 package dev.orestegabo.portfolio.investments
 
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.unit.*
-import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import kotlin.test.*
 import kotlinx.cinterop.get
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import platform.CoreFoundation.*
 import platform.CoreGraphics.*
-import kotlin.test.*
 
 class CaptureBackdropLayerTest {
-    @Test fun aRedactedSnapshotCannotChangeTheVisibleLayerOrRevealItsPixels() = runTest {
+    @Test
+    fun aRedactedSnapshotCannotChangeTheVisibleLayerOrRevealItsPixels() = runTest {
         val context = SkiaGraphicsContext()
         val actual = context.createGraphicsLayer()
         val masked = context.createGraphicsLayer()
@@ -22,7 +24,10 @@ class CaptureBackdropLayerTest {
             actual.record(Density(1f), LayoutDirection.Ltr, IntSize(8, 8)) { drawRect(Color.Red) }
             masked.record(Density(1f), LayoutDirection.Ltr, IntSize(8, 8)) { drawRect(Color.Blue) }
             masked.alpha = 0f
-            parent.record(Density(1f), LayoutDirection.Ltr, IntSize(8, 8)) { drawLayer(actual); drawLayer(masked) }
+            parent.record(Density(1f), LayoutDirection.Ltr, IntSize(8, 8)) {
+                drawLayer(actual)
+                drawLayer(masked)
+            }
             assertEquals(Color.Red, parent.toImageBitmap().toPixelMap()[4, 4])
             val registry = CaptureBackdropRegistry().apply { add(actual, masked) }
             val capture = registry.redacted { assertNotNull(immediateCaptureBitmap(parent)) }
@@ -43,7 +48,9 @@ class CaptureBackdropLayerTest {
                 assertEquals(0u.toUByte(), bytes[offset + 1])
                 assertEquals(255u.toUByte(), bytes[offset + 2])
                 assertEquals(255u.toUByte(), bytes[offset + 3])
-            } finally { CFRelease(data) }
+            } finally {
+                CFRelease(data)
+            }
         } finally {
             context.releaseGraphicsLayer(parent)
             context.releaseGraphicsLayer(masked)

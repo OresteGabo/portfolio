@@ -79,6 +79,7 @@ enum class InvestmentKind(val label: String) {
 
     override fun toString(): String = label.replaceFirstChar { it.uppercase() }
 }
+
 @Composable
 fun PortfolioScreen(
     model: PortfolioModel,
@@ -94,21 +95,32 @@ fun PortfolioScreen(
     addBond: () -> Unit = {},
     addShare: () -> Unit = {},
     editShareOrder: (JsonRecord) -> Unit = {},
-    addTemporaryBond: () -> Unit = {}
+    addTemporaryBond: () -> Unit = {},
 ) {
-    val subtitle = if (model.sampleGuest) "Fictional sample · Not your investments" else if (model.isGuest) "Guest · On this device" else "Your way forward"
+    val subtitle =
+        if (model.sampleGuest) "Fictional sample · Not your investments"
+        else if (model.isGuest) "Guest · On this device" else "Your way forward"
     if (!model.portfolioReady) {
-        if (model.portfolioLoading) PortfolioLoadingSkeleton(openNotifications, unreadNotifications, !model.isGuest, subtitle)
+        if (model.portfolioLoading)
+            PortfolioLoadingSkeleton(openNotifications, unreadNotifications, !model.isGuest, subtitle)
         else {
             Column(
                 Modifier.fillMaxSize().statusBarsPadding().padding(24.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    AppText("Your portfolio", Modifier.weight(1f), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                    AppText(
+                        "Your portfolio",
+                        Modifier.weight(1f),
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
                     if (!model.isGuest) NotificationBell(unreadNotifications, openNotifications)
                 }
-                AppText((if (model.isGuest) model.guestStorageError else model.portfolioSyncError) ?: "Investments could not be loaded. Check your connection and try again.")
+                AppText(
+                    (if (model.isGuest) model.guestStorageError else model.portfolioSyncError)
+                        ?: "Investments could not be loaded. Check your connection and try again.",
+                )
                 Button(onClick = model::retryPortfolioSync) { AppText("Try again") }
             }
         }
@@ -119,22 +131,26 @@ fun PortfolioScreen(
     var investmentMenuOpen by remember { mutableStateOf(false) }
     var status by rememberSaveable { mutableStateOf(BondStatus.ALL) }
 
-    val today = Today;
-    val recentBonds = remember(model.portfolio, today) {
-        model.portfolio.recentBonds(today)
-    }
+    val today = Today
+    val recentBonds =
+        remember(model.portfolio, today) {
+            model.portfolio.recentBonds(today)
+        }
 
-    val recentShares = remember(model.portfolio, today) {
-        model.portfolio.recentShareCompanies(today)
-    }
+    val recentShares =
+        remember(model.portfolio, today) {
+            model.portfolio.recentShareCompanies(today)
+        }
 
-    val summary = remember(model.portfolio, today) {
-        model.portfolio.summary(today)
-    }
+    val summary =
+        remember(model.portfolio, today) {
+            model.portfolio.summary(today)
+        }
 
-    val valuation = remember(model.portfolio, model.quotes, today) {
-        model.portfolio.valuation(today, model.quotes)
-    }
+    val valuation =
+        remember(model.portfolio, model.quotes, today) {
+            model.portfolio.valuation(today, model.quotes)
+        }
     val insights = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val reducedMotion = LocalReducedMotion.current
@@ -145,7 +161,7 @@ fun PortfolioScreen(
         LazyColumn(
             Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = 108.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp)
+            verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             item {
                 PortfolioHero(
@@ -155,17 +171,17 @@ fun PortfolioScreen(
                     topInset,
                     openNotifications,
                     unreadNotifications,
-                    model.quoteRefreshFailed || model.quotes?.optJSONObject("source")
-                        ?.optBoolean("stale") == true,
+                    model.quoteRefreshFailed || model.quotes?.optJSONObject("source")?.optBoolean("stale") == true,
                     model.quotes?.optJSONObject("source")?.text("publishedAt").orEmpty().take(10),
                     status = {
                         if (model.viewingSavedPortfolio) SavedPortfolioStatus(model)
-                        else if (model.busy || model.portfolioSyncing) InziraLoadingMark(active = true, modifier = Modifier.size(22.dp))
-                    }
+                        else if (model.busy || model.portfolioSyncing)
+                            InziraLoadingMark(active = true, modifier = Modifier.size(22.dp))
+                    },
                 ) {
                     Column(
                         Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         model.error?.let { Notice(it, true) { model.error = null } }
                         model.message?.let { Notice(it, false) { model.message = null } }
@@ -173,83 +189,106 @@ fun PortfolioScreen(
                 }
             }
             if (model.isGuest) item { GuestWorkspaceStatus(model, openNotifications) }
-            if (model.isGuest && !model.sampleGuest) item {
-                Inset {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(
-                            enabled = !model.busy,
-                            onClick = addBond
-                        ) { AppText("Add bond purchase") }
-                        OutlinedButton(
-                            enabled = !model.busy,
-                            onClick = addShare
-                        ) { AppText("Add share purchase") }
+            if (model.isGuest && !model.sampleGuest)
+                item {
+                    Inset {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(
+                                enabled = !model.busy,
+                                onClick = addBond,
+                            ) {
+                                AppText("Add bond purchase")
+                            }
+                            OutlinedButton(
+                                enabled = !model.busy,
+                                onClick = addShare,
+                            ) {
+                                AppText("Add share purchase")
+                            }
+                        }
                     }
                 }
-            }
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(
                         Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         AppText(
                             "Asset allocation",
                             Modifier.weight(1f),
                             style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
                         )
-                        IconButton(enabled = insights.canScrollBackward, onClick = {
-                            scope.launch {
-                                val index = (insights.firstVisibleItemIndex - 1).coerceAtLeast(0)
-                                if (reducedMotion) insights.scrollToItem(index) else insights.animateScrollToItem(
-                                    index
-                                )
-                            }
-                        }) { AppIcon(Icons.Outlined.ChevronLeft, "Previous insight") }
-                        IconButton(enabled = insights.canScrollForward, onClick = {
-                            scope.launch {
-                                val index =
-                                    (insights.firstVisibleItemIndex + 1).coerceAtMost((insights.layoutInfo.totalItemsCount - 1).coerceAtLeast(0))
-                                if (reducedMotion) insights.scrollToItem(index) else insights.animateScrollToItem(
-                                    index
-                                )
-                            }
-                        }) { AppIcon(Icons.Outlined.ChevronRight, "Next insight") }
+                        IconButton(
+                            enabled = insights.canScrollBackward,
+                            onClick = {
+                                scope.launch {
+                                    val index = (insights.firstVisibleItemIndex - 1).coerceAtLeast(0)
+                                    if (reducedMotion) insights.scrollToItem(index)
+                                    else
+                                        insights.animateScrollToItem(
+                                            index,
+                                        )
+                                }
+                            },
+                        ) {
+                            AppIcon(Icons.Outlined.ChevronLeft, "Previous insight")
+                        }
+                        IconButton(
+                            enabled = insights.canScrollForward,
+                            onClick = {
+                                scope.launch {
+                                    val index =
+                                        (insights.firstVisibleItemIndex + 1).coerceAtMost(
+                                            (insights.layoutInfo.totalItemsCount - 1).coerceAtLeast(0),
+                                        )
+                                    if (reducedMotion) insights.scrollToItem(index)
+                                    else
+                                        insights.animateScrollToItem(
+                                            index,
+                                        )
+                                }
+                            },
+                        ) {
+                            AppIcon(Icons.Outlined.ChevronRight, "Next insight")
+                        }
                     }
                     BoxWithConstraints(Modifier.fillMaxWidth()) {
                         val cardWidth = (maxWidth - 56.dp).coerceAtMost(340.dp)
                         LazyRow(
                             state = insights,
                             contentPadding = PaddingValues(horizontal = 20.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             summary.forEach { total ->
                                 item(key = "allocation:${total.currency}") {
                                     AllocationCard(
                                         total,
-                                        Modifier.width(cardWidth)
+                                        Modifier.width(cardWidth),
                                     )
                                 }
                                 item(key = "income:${total.currency}") {
                                     val coupons = payments.filter {
-                                        it.category == CalendarCategory.COUPON && it.date >= Today && it.record.text(
-                                            "currency"
-                                        ) == total.currency
+                                        it.category == CalendarCategory.COUPON &&
+                                            it.date >= Today &&
+                                            it.record.text(
+                                                "currency",
+                                            ) == total.currency
                                     }
                                     CouponIncomeCard(
                                         total,
                                         model.portfolio,
                                         coupons,
                                         Modifier.width(cardWidth),
-                                        openCalendar
+                                        openCalendar,
                                     )
                                 }
                             }
                             item(key = "monthly-target") {
                                 InvestmentGoalCard(
                                     model,
-                                    Modifier.width(cardWidth)
+                                    Modifier.width(cardWidth),
                                 )
                             }
                         }
@@ -261,19 +300,20 @@ fun PortfolioScreen(
                     Inset {
                         Row(
                             Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
                             AppText(
                                 "Missing documents",
                                 Modifier.weight(1f),
                                 style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
                             )
-                            if (model.statementItems.size > 3) TextButton(onClick = allMissing) {
-                                AppText(
-                                    "See all"
-                                )
-                            }
+                            if (model.statementItems.size > 3)
+                                TextButton(onClick = allMissing) {
+                                    AppText(
+                                        "See all",
+                                    )
+                                }
                         }
                     }
                 }
@@ -286,75 +326,154 @@ fun PortfolioScreen(
             item {
                 Column(
                     Modifier.padding(horizontal = 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             AppText(
                                 "Your investments",
                                 style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
                             )
                             AppText(
                                 "Past 12 months",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                         TextButton(onClick = seeAll) { AppText("See all") }
                     }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.weight(1f)) { ChoiceRow(InvestmentKind.entries, kind) { kind = it } }
-                        if (model.user != null) Box {
-                            Surface(shape=RoundedCornerShape(14.dp),color=MaterialTheme.colorScheme.surface,
-                                border=BorderStroke(1.dp,MaterialTheme.colorScheme.outlineVariant.copy(alpha=.55f))) {
-                                IconButton(onClick = { investmentMenuOpen = true }) {
-                                    AppIcon(Icons.Outlined.MoreVert, "Investment actions",tint=MaterialTheme.colorScheme.primary)
+                        if (model.user != null)
+                            Box {
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = MaterialTheme.colorScheme.surface,
+                                    border =
+                                        BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .55f)),
+                                ) {
+                                    IconButton(onClick = { investmentMenuOpen = true }) {
+                                        AppIcon(
+                                            Icons.Outlined.MoreVert,
+                                            "Investment actions",
+                                            tint = MaterialTheme.colorScheme.primary,
+                                        )
+                                    }
+                                }
+                                DropdownMenu(
+                                    expanded = investmentMenuOpen,
+                                    onDismissRequest = { investmentMenuOpen = false },
+                                    modifier = Modifier.widthIn(min = 280.dp, max = 300.dp),
+                                    shape = RoundedCornerShape(22.dp),
+                                    containerColor = MaterialTheme.colorScheme.surface,
+                                    tonalElevation = 0.dp,
+                                    shadowElevation = 8.dp,
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = .12f)),
+                                ) {
+                                    Column(
+                                        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        AppText(
+                                            "Add pending investment",
+                                            modifier = Modifier.semantics { heading() },
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                        AppText(
+                                            "Confirm later with your broker’s PDF.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                    HorizontalDivider(
+                                        Modifier.padding(horizontal = 16.dp),
+                                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .45f),
+                                    )
+                                    DropdownMenuItem(
+                                        text = {
+                                            AppText(
+                                                "Bond",
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                fontWeight = FontWeight.SemiBold,
+                                                maxLines = 2,
+                                            )
+                                        },
+                                        leadingIcon = { InvestmentActionIcon(Icons.Outlined.AccountBalance) },
+                                        trailingIcon = {
+                                            AppIcon(
+                                                Icons.Outlined.ChevronRight,
+                                                null,
+                                                Modifier.size(18.dp),
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        },
+                                        modifier = Modifier.heightIn(min = 68.dp),
+                                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                                        enabled = !model.busy,
+                                        onClick = {
+                                            investmentMenuOpen = false
+                                            addTemporaryBond()
+                                        },
+                                    )
+                                    HorizontalDivider(
+                                        Modifier.padding(horizontal = 16.dp),
+                                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .45f),
+                                    )
+                                    DropdownMenuItem(
+                                        text = {
+                                            AppText(
+                                                "Shares",
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                fontWeight = FontWeight.SemiBold,
+                                                maxLines = 2,
+                                            )
+                                        },
+                                        leadingIcon = { InvestmentActionIcon(Icons.Outlined.BarChart) },
+                                        trailingIcon = {
+                                            AppIcon(
+                                                Icons.Outlined.ChevronRight,
+                                                null,
+                                                Modifier.size(18.dp),
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        },
+                                        modifier = Modifier.heightIn(min = 68.dp),
+                                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                                        enabled = !model.busy,
+                                        onClick = {
+                                            investmentMenuOpen = false
+                                            editShareOrder(JsonRecord())
+                                        },
+                                    )
                                 }
                             }
-                            DropdownMenu(expanded = investmentMenuOpen, onDismissRequest = { investmentMenuOpen = false },
-                                modifier=Modifier.widthIn(min=280.dp,max=300.dp),shape=RoundedCornerShape(22.dp),
-                                containerColor=MaterialTheme.colorScheme.surface,tonalElevation=0.dp,shadowElevation=8.dp,
-                                border=BorderStroke(1.dp,MaterialTheme.colorScheme.primary.copy(alpha=.12f))) {
-                                Column(Modifier.fillMaxWidth().padding(horizontal=20.dp,vertical=14.dp),
-                                    verticalArrangement=Arrangement.spacedBy(6.dp)) {
-                                    AppText("Add pending investment",modifier=Modifier.semantics { heading() },
-                                        style=MaterialTheme.typography.labelMedium,fontWeight=FontWeight.SemiBold,
-                                        color=MaterialTheme.colorScheme.onSurfaceVariant)
-                                    AppText("Confirm later with your broker’s PDF.",style=MaterialTheme.typography.bodySmall,
-                                        color=MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                                HorizontalDivider(Modifier.padding(horizontal=16.dp),color=MaterialTheme.colorScheme.outlineVariant.copy(alpha=.45f))
-                                DropdownMenuItem(text = { AppText("Bond",style=MaterialTheme.typography.bodyMedium,fontWeight=FontWeight.SemiBold,maxLines=2) },
-                                    leadingIcon = { InvestmentActionIcon(Icons.Outlined.AccountBalance) },
-                                    trailingIcon = { AppIcon(Icons.Outlined.ChevronRight,null,Modifier.size(18.dp),tint=MaterialTheme.colorScheme.onSurfaceVariant) },
-                                    modifier=Modifier.heightIn(min=68.dp),contentPadding=PaddingValues(horizontal=16.dp,vertical=10.dp),enabled = !model.busy,
-                                    onClick = { investmentMenuOpen = false; addTemporaryBond() })
-                                HorizontalDivider(Modifier.padding(horizontal=16.dp),color=MaterialTheme.colorScheme.outlineVariant.copy(alpha=.45f))
-                                DropdownMenuItem(text = { AppText("Shares",style=MaterialTheme.typography.bodyMedium,fontWeight=FontWeight.SemiBold,maxLines=2) },
-                                    leadingIcon = { InvestmentActionIcon(Icons.Outlined.BarChart) },
-                                    trailingIcon = { AppIcon(Icons.Outlined.ChevronRight,null,Modifier.size(18.dp),tint=MaterialTheme.colorScheme.onSurfaceVariant) },
-                                    modifier=Modifier.heightIn(min=68.dp),contentPadding=PaddingValues(horizontal=16.dp,vertical=10.dp),enabled = !model.busy,
-                                    onClick = { investmentMenuOpen = false; editShareOrder(JsonRecord()) })
-                            }
-                        }
                     }
                 }
             }
-            if (model.busy && model.refreshPhase == PortfolioRefreshPhase.IDLE && recentBonds.isEmpty() && recentShares.isEmpty() && model.shareOrders.isEmpty()) {
+            if (
+                model.busy &&
+                    model.refreshPhase == PortfolioRefreshPhase.IDLE &&
+                    recentBonds.isEmpty() &&
+                    recentShares.isEmpty() &&
+                    model.shareOrders.isEmpty()
+            ) {
                 item { LoadingState() }
             } else {
                 if (kind != InvestmentKind.SHARES) {
                     if (kind == InvestmentKind.ALL) item { SectionLabel("Bonds") }
-                    if (recentBonds.isEmpty()) item {
-                        Inset {
-                            EmptyState(
-                                "No bonds in the past year",
-                                EmptyArtwork.BONDS,
-                                compact = true
-                            )
+                    if (recentBonds.isEmpty())
+                        item {
+                            Inset {
+                                EmptyState(
+                                    "No bonds in the past year",
+                                    EmptyArtwork.BONDS,
+                                    compact = true,
+                                )
+                            }
                         }
-                    }
 
                     if (kind == InvestmentKind.BONDS && recentBonds.isNotEmpty()) {
                         item {
@@ -376,7 +495,7 @@ fun PortfolioScreen(
                                     EmptyArtwork.SEARCH,
                                     compact = true,
                                     actionLabel = "Show all",
-                                    onAction = { status = BondStatus.ALL }
+                                    onAction = { status = BondStatus.ALL },
                                 )
                             }
                         }
@@ -401,15 +520,16 @@ fun PortfolioScreen(
                             Inset { SharePurchaseTile(order) { editShareOrder(order) } }
                         }
                     }
-                    if (recentShares.isEmpty() && pendingShares.isEmpty()) item {
-                        Inset {
-                            EmptyState(
-                                "No shares in the past year",
-                                EmptyArtwork.SHARES,
-                                compact = true
-                            )
+                    if (recentShares.isEmpty() && pendingShares.isEmpty())
+                        item {
+                            Inset {
+                                EmptyState(
+                                    "No shares in the past year",
+                                    EmptyArtwork.SHARES,
+                                    compact = true,
+                                )
+                            }
                         }
-                    }
                     items(recentShares, key = { "share:${it.text("id")}" }) { holding ->
                         AppMovingItem {
                             Inset {
@@ -422,18 +542,29 @@ fun PortfolioScreen(
         }
     }
 }
+
 @Composable
 private fun InvestmentActionIcon(icon: ImageVector) {
-    Surface(shape=RoundedCornerShape(12.dp),color=MaterialTheme.colorScheme.primary.copy(alpha=.08f)) {
-        Box(Modifier.size(38.dp),contentAlignment=Alignment.Center) {
-            AppIcon(icon,null,Modifier.size(21.dp),tint=MaterialTheme.colorScheme.primary)
+    Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.primary.copy(alpha = .08f)) {
+        Box(Modifier.size(38.dp), contentAlignment = Alignment.Center) {
+            AppIcon(icon, null, Modifier.size(21.dp), tint = MaterialTheme.colorScheme.primary)
         }
     }
 }
 
-@Composable private fun Inset(content: @Composable () -> Unit) { Box(Modifier.padding(horizontal = 20.dp)) { content() } }
-@Composable private fun SectionLabel(text: String) {
-    AppText(text, Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+@Composable
+private fun Inset(content: @Composable () -> Unit) {
+    Box(Modifier.padding(horizontal = 20.dp)) { content() }
+}
+
+@Composable
+private fun SectionLabel(text: String) {
+    AppText(
+        text,
+        Modifier.padding(horizontal = 20.dp),
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 @Composable
@@ -445,10 +576,15 @@ fun Modifier.portfolioStatusBarFade(enabled: Boolean): Modifier {
         drawContent()
         if (inset > 0.dp) {
             val height = (inset + 12.dp).toPx()
-            drawRect(Brush.verticalGradient(
-                0f to background.copy(alpha = .8f),
-                .75f to background.copy(alpha = .6f),
-                1f to Color.Transparent, endY = height), size = Size(size.width, height))
+            drawRect(
+                Brush.verticalGradient(
+                    0f to background.copy(alpha = .8f),
+                    .75f to background.copy(alpha = .6f),
+                    1f to Color.Transparent,
+                    endY = height,
+                ),
+                size = Size(size.width, height),
+            )
         }
     }
 }

@@ -7,9 +7,15 @@ import kotlin.math.roundToInt
 internal object ReportColors {
     const val ink = "0.13 0.16 0.14"
     const val muted = "0.38 0.42 0.39"
-    val accent get() = StructColors.Brand.olive.pdfRgb(2)
-    val logoInk get() = StructColors.Brand.olive.pdfRgb(5)
-    val onBanner get() = StructColors.Fixed.white.pdfRgb(0)
+    val accent
+        get() = StructColors.Brand.olive.pdfRgb(2)
+
+    val logoInk
+        get() = StructColors.Brand.olive.pdfRgb(5)
+
+    val onBanner
+        get() = StructColors.Fixed.white.pdfRgb(0)
+
     const val sectionBacking = "0.98 0.97 0.94"
     const val headingRule = "0.85 0.84 0.77"
     const val banner = "0.14 0.19 0.16"
@@ -35,9 +41,11 @@ internal fun Color.pdfRgb(decimals: Int): String {
     fun channel(value: Float): String {
         val scaled = (value * scale).roundToInt()
         if (decimals == 0) return scaled.toString()
-        return "${scaled / scale}.${(scaled % scale).toString().padStart(decimals, '0')}".trimEnd(
-            '0'
-        ).trimEnd('.')
+        return "${scaled / scale}.${(scaled % scale).toString().padStart(decimals, '0')}"
+            .trimEnd(
+                '0',
+            )
+            .trimEnd('.')
     }
     return listOf(red, green, blue).joinToString(" ", transform = ::channel)
 }

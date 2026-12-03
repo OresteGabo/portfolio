@@ -3,8 +3,13 @@ package dev.orestegabo.portfolio.investments
 import kotlin.time.TimeSource
 
 enum class PdfImportStage(val label: String) {
-    OPENING("Opening file"), EXTRACTING("Extracting data"), CHECKING("Checking details"), UPLOADING("Saving PDF"), SAVING("Confirming purchase")
+    OPENING("Opening file"),
+    EXTRACTING("Extracting data"),
+    CHECKING("Checking details"),
+    UPLOADING("Saving PDF"),
+    SAVING("Confirming purchase"),
 }
+
 const val MIN_PDF_PROGRESS_MILLIS = 1_000L
 
 data class PdfImportProgress(val stage: PdfImportStage, val detail: String = "")
@@ -20,7 +25,16 @@ suspend fun readPurchasePdf(
     progress: (PdfImportProgress?) -> Unit = {},
     timeSource: TimeSource = TimeSource.Monotonic,
 ): JsonRecord? {
-    return readPurchasePdf(actions, EngineDocumentParser(engine), bondOnly, expectedStatement, selectedPdf, openedPdf, progress, timeSource)
+    return readPurchasePdf(
+        actions,
+        EngineDocumentParser(engine),
+        bondOnly,
+        expectedStatement,
+        selectedPdf,
+        openedPdf,
+        progress,
+        timeSource,
+    )
 }
 
 /** Parser-specific entry point: native or broker adapters can be supplied without a simulation engine. */

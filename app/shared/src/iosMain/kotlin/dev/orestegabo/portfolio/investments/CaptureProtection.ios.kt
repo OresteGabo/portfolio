@@ -14,9 +14,12 @@ fun updateIosCaptureShield(available: Boolean, captured: Boolean) {
     sceneCaptured = captured
 }
 
-actual val captureProtectionRequiresMaskedNumbers get() = !shieldAvailable
-actual val captureProtectionDescription get() = when {
-    sceneCaptured && shieldAvailable -> "Only masked numbers appear in screen captures"
-    !shieldAvailable -> "Screen shield unavailable; numbers stay hidden"
-    else -> "Captures show masked numbers; your screen stays readable"
-}
+actual val captureProtectionRequiresMaskedNumbers
+    get() = !shieldAvailable
+actual val captureProtectionDescription
+    get() =
+        when {
+            sceneCaptured && shieldAvailable -> "Only masked numbers appear in screen captures"
+            !shieldAvailable -> "Screen shield unavailable; numbers stay hidden"
+            else -> "Captures show masked numbers; your screen stays readable"
+        }

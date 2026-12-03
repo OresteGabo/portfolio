@@ -19,7 +19,8 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SettingsTargetEditorTest {
-    @Test fun collapsedTargetOpensVisibleEditorAndSavesWhileCancelPreservesValue() {
+    @Test
+    fun collapsedTargetOpensVisibleEditorAndSavesWhileCancelPreservesValue() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val prefs = instrumentation.targetContext.getSharedPreferences("connection", 0)
         val previousOrigin = prefs.getString("origin", null)
@@ -31,54 +32,88 @@ class SettingsTargetEditorTest {
                 server.accept().use { client ->
                     val reader = client.getInputStream().bufferedReader()
                     val path = reader.readLine().orEmpty().split(' ').getOrNull(1).orEmpty()
-                    while (!reader.readLine().isNullOrEmpty()) { }
-                    val body = when {
-                        path.endsWith("/auth/session") -> """{"authenticated":true,"user":{"id":"target-editor-test","email":"demo@example.test","isOwner":true}}"""
-                        path.endsWith("/purchases") -> """{"purchases":[]}"""
-                        path.endsWith("/equities") -> """{"holdings":[]}"""
-                        path.endsWith("/documents") -> """{"documents":[]}"""
-                        path.endsWith("/statement-items") -> """{"items":[]}"""
-                        else -> "{}"
-                    }
-                    client.getOutputStream().write(("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${body.length}\r\nConnection: close\r\n\r\n$body").toByteArray())
+                    while (!reader.readLine().isNullOrEmpty()) {}
+                    val body =
+                        when {
+                            path.endsWith("/auth/session") ->
+                                """{"authenticated":true,"user":{"id":"target-editor-test","email":"demo@example.test","isOwner":true}}"""
+                            path.endsWith("/purchases") -> """{"purchases":[]}"""
+                            path.endsWith("/equities") -> """{"holdings":[]}"""
+                            path.endsWith("/documents") -> """{"documents":[]}"""
+                            path.endsWith("/statement-items") -> """{"items":[]}"""
+                            else -> "{}"
+                        }
+                    client
+                        .getOutputStream()
+                        .write(
+                            ("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${body.length}\r\nConnection: close\r\n\r\n$body")
+                                .toByteArray(),
+                        )
                 }
-            } catch (_: Exception) { }
+            } catch (_: Exception) {}
         }
         var storedTarget: Long? = null
-        val settings = object : ServerSettings {
-            override fun readOrigin() = origin
-            override fun writeOrigin(origin: String) = Unit
-            override fun readLanguage() = "en"
-            override fun readScreenCaptureAllowed() = true
-            override fun readMonthlyTarget(account: String) = storedTarget
-            override fun writeMonthlyTarget(account: String, amount: Long) { storedTarget = amount }
-        }
+        val settings =
+            object : ServerSettings {
+                override fun readOrigin() = origin
+
+                override fun writeOrigin(origin: String) = Unit
+
+                override fun readLanguage() = "en"
+
+                override fun readScreenCaptureAllowed() = true
+
+                override fun readMonthlyTarget(account: String) = storedTarget
+
+                override fun writeMonthlyTarget(account: String, amount: Long) {
+                    storedTarget = amount
+                }
+            }
         fun visibleNode(predicate: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? {
             if (android.os.Build.VERSION.SDK_INT >= 33) instrumentation.uiAutomation.clearCache()
             fun visit(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
                 val bounds = Rect().also(node::getBoundsInScreen)
                 if (node.isVisibleToUser && !bounds.isEmpty && predicate(node)) return node
-                for (i in 0 until node.childCount) node.getChild(i)?.let { visit(it)?.let { match -> return match } }
+                for (i in 0 until node.childCount) node.getChild(i)?.let {
+                    visit(it)?.let { match ->
+                        return match
+                    }
+                }
                 return null
             }
             return instrumentation.uiAutomation.rootInActiveWindow?.let(::visit)
         }
-        fun named(value: String) = visibleNode { it.text?.toString() == value || it.contentDescription?.toString() == value }
+        fun named(value: String) = visibleNode {
+            it.text?.toString() == value || it.contentDescription?.toString() == value
+        }
         fun awaitNamed(value: String): AccessibilityNodeInfo {
             val deadline = System.currentTimeMillis() + 6000
             while (System.currentTimeMillis() < deadline) {
-                named(value)?.let { return it }
+                named(value)?.let {
+                    return it
+                }
                 Thread.sleep(100)
             }
             val dump = StringBuilder()
             fun inspect(node: AccessibilityNodeInfo, depth: Int = 0) {
-                dump.append(" ".repeat(depth)).append(node.className).append(" text=").append(node.text)
-                    .append(" desc=").append(node.contentDescription).append(" visible=").append(node.isVisibleToUser)
-                    .append(" scroll=").append(node.isScrollable).append('\n')
+                dump
+                    .append(" ".repeat(depth))
+                    .append(node.className)
+                    .append(" text=")
+                    .append(node.text)
+                    .append(" desc=")
+                    .append(node.contentDescription)
+                    .append(" visible=")
+                    .append(node.isVisibleToUser)
+                    .append(" scroll=")
+                    .append(node.isScrollable)
+                    .append('\n')
                 for (i in 0 until node.childCount) node.getChild(i)?.let { inspect(it, depth + 1) }
             }
             instrumentation.uiAutomation.rootInActiveWindow?.let { inspect(it) }
-            java.io.File(instrumentation.targetContext.cacheDir, "target-editor-accessibility.txt").writeText(dump.toString())
+            java.io
+                .File(instrumentation.targetContext.cacheDir, "target-editor-accessibility.txt")
+                .writeText(dump.toString())
             instrumentation.uiAutomation.takeScreenshot()?.let { bitmap ->
                 java.io.File(instrumentation.targetContext.cacheDir, "target-editor-state.png").outputStream().use {
                     bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
@@ -107,7 +142,10 @@ class SettingsTargetEditorTest {
                     AppLanguage.initialize(settings)
                     activity.setContent {
                         val actions = rememberNativeActions()
-                        CompositionLocalProvider(LocalNativeActions provides actions, LocalNumbersHidden provides false) {
+                        CompositionLocalProvider(
+                            LocalNativeActions provides actions,
+                            LocalNumbersHidden provides false,
+                        ) {
                             MaterialTheme {
                                 // Reproduce the app's parent Column, which previously placed the
                                 // full-height editor after the full-height Settings list.
@@ -134,9 +172,18 @@ class SettingsTargetEditorTest {
                     val endY = metrics.heightPixels * .52f
                     val downTime = android.os.SystemClock.uptimeMillis()
                     fun touch(action: Int, y: Float) {
-                        android.view.MotionEvent.obtain(downTime, android.os.SystemClock.uptimeMillis(), action, x, y, 0).also {
-                            instrumentation.sendPointerSync(it); it.recycle()
-                        }
+                        android.view.MotionEvent.obtain(
+                                downTime,
+                                android.os.SystemClock.uptimeMillis(),
+                                action,
+                                x,
+                                y,
+                                0,
+                            )
+                            .also {
+                                instrumentation.sendPointerSync(it)
+                                it.recycle()
+                            }
                     }
                     touch(android.view.MotionEvent.ACTION_DOWN, startY)
                     for (step in 1..10) {
@@ -152,7 +199,11 @@ class SettingsTargetEditorTest {
                 click("Edit investment goal")
                 val editor = awaitNamed("Investment goal")
                 val bounds = Rect().also(editor::getBoundsInScreen)
-                assertTrue("Editor must be inside the visible viewport", bounds.top >= 0 && bounds.bottom <= instrumentation.targetContext.resources.displayMetrics.heightPixels)
+                assertTrue(
+                    "Editor must be inside the visible viewport",
+                    bounds.top >= 0 &&
+                        bounds.bottom <= instrumentation.targetContext.resources.displayMetrics.heightPixels,
+                )
                 click("300k")
                 click("Save")
                 scenario.onActivity { assertEquals(300_000L, model.monthlyInvestmentTarget) }
@@ -160,8 +211,14 @@ class SettingsTargetEditorTest {
                 click("Edit investment goal")
                 awaitNamed("Investment goal")
                 val input = checkNotNull(visibleNode { it.isEditable })
-                assertTrue(input.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT,
-                    Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "450000") }))
+                assertTrue(
+                    input.performAction(
+                        AccessibilityNodeInfo.ACTION_SET_TEXT,
+                        Bundle().apply {
+                            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "450000")
+                        },
+                    ),
+                )
                 instrumentation.waitForIdleSync()
                 awaitNamed("450000")
                 click("Save")
@@ -175,8 +232,12 @@ class SettingsTargetEditorTest {
                 assertNull("Editing must not unfold the progress section", named("Recent months"))
             }
         } finally {
-            prefs.edit().apply { if (previousOrigin == null) remove("origin") else putString("origin", previousOrigin) }.commit()
-            server.close(); worker.shutdownNow()
+            prefs
+                .edit()
+                .apply { if (previousOrigin == null) remove("origin") else putString("origin", previousOrigin) }
+                .commit()
+            server.close()
+            worker.shutdownNow()
         }
     }
 }

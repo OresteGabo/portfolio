@@ -9,21 +9,22 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AppIconShortcutTest {
-    @Test fun installedShortcutsResolveAndNavigationIsDispatchedOnce() {
-        val instrumentation=InstrumentationRegistry.getInstrumentation()
-        val context=instrumentation.targetContext
-        val shortcuts=context.getSystemService(ShortcutManager::class.java).manifestShortcuts
-        assertEquals(setOf("import-pdf","add-purchase","calendar"),shortcuts.map { it.id }.toSet())
-        for(shortcut in shortcuts) assertNotNull(context.packageManager.resolveActivity(shortcut.intent!!,0))
+    @Test
+    fun installedShortcutsResolveAndNavigationIsDispatchedOnce() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val shortcuts = context.getSystemService(ShortcutManager::class.java).manifestShortcuts
+        assertEquals(setOf("import-pdf", "add-purchase", "calendar"), shortcuts.map { it.id }.toSet())
+        for (shortcut in shortcuts) assertNotNull(context.packageManager.resolveActivity(shortcut.intent!!, 0))
         instrumentation.runOnMainSync {
             try {
                 NativeAppActions.clear()
-                val intent=Intent(Intent.ACTION_VIEW,Uri.parse("structcapital://action/calendar"))
+                val intent = Intent(Intent.ACTION_VIEW, Uri.parse("structcapital://action/calendar"))
                 receiveAppAction(intent)
-                assertEquals("calendar",NativeAppActions.take())
+                assertEquals("calendar", NativeAppActions.take())
                 receiveAppAction(intent)
                 assertNull(NativeAppActions.pending)
-                receiveAppAction(Intent(Intent.ACTION_VIEW,Uri.parse("structcapital://action/delete-account")))
+                receiveAppAction(Intent(Intent.ACTION_VIEW, Uri.parse("structcapital://action/delete-account")))
                 assertNull(NativeAppActions.pending)
                 // Assistant inline inventory supplies the stable shortcut ID as an extra.
                 for (action in listOf("import-pdf", "add-purchase", "calendar")) {
@@ -32,7 +33,9 @@ class AppIconShortcutTest {
                 }
                 receiveAppAction(Intent(Intent.ACTION_VIEW).putExtra("appAction", "delete-account"))
                 assertNull(NativeAppActions.pending)
-            } finally { NativeAppActions.clear() }
+            } finally {
+                NativeAppActions.clear()
+            }
         }
     }
 }

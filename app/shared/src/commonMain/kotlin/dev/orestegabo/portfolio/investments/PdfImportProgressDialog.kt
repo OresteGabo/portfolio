@@ -9,13 +9,25 @@ import androidx.compose.ui.window.DialogProperties
 
 @Composable
 fun PdfImportProgressDialog(progress: PdfImportProgress, cancel: () -> Unit) {
-    AlertDialog(onDismissRequest = {}, properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
-        title = { AppText(when (progress.stage) {
-            PdfImportStage.UPLOADING -> "Saving PDF"
-            PdfImportStage.SAVING -> "Saving purchase"
-            else -> "Reading PDF"
-        }) },
-        text = { ProgressContent("${progress.stage.label}…", detail = safePdfProgressDetail(progress.detail),
-            modifier = Modifier.verticalScroll(rememberScrollState())) },
-        confirmButton = { TextButton(onClick = cancel) { AppText("Cancel") } })
+    AlertDialog(
+        onDismissRequest = {},
+        properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
+        title = {
+            AppText(
+                when (progress.stage) {
+                    PdfImportStage.UPLOADING -> "Saving PDF"
+                    PdfImportStage.SAVING -> "Saving purchase"
+                    else -> "Reading PDF"
+                },
+            )
+        },
+        text = {
+            ProgressContent(
+                "${progress.stage.label}…",
+                detail = safePdfProgressDetail(progress.detail),
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+            )
+        },
+        confirmButton = { TextButton(onClick = cancel) { AppText("Cancel") } },
+    )
 }

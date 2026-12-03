@@ -16,15 +16,15 @@ class DesignColorsTest {
             val colors = structCapitalColorScheme(dark)
             assertTrue(
                 contrast(colors.primary, colors.onPrimary) >= 4.5,
-                "Primary action contrast ($dark)"
+                "Primary action contrast ($dark)",
             )
             assertTrue(
                 contrast(colors.surface, colors.onSurface) >= 4.5,
-                "Surface text contrast ($dark)"
+                "Surface text contrast ($dark)",
             )
             assertTrue(
                 contrast(colors.primaryContainer, colors.onPrimaryContainer) >= 4.5,
-                "Container text contrast ($dark)"
+                "Container text contrast ($dark)",
             )
         }
     }
@@ -38,13 +38,24 @@ class DesignColorsTest {
         }
         for (dark in listOf(false, true)) {
             val colors = structCapitalColorScheme(dark)
-            val surfaces = listOf(colors.background, colors.surface, colors.surfaceVariant, colors.surfaceContainerLowest,
-                colors.surfaceContainerLow, colors.surfaceContainer, colors.surfaceContainerHigh,
-                colors.surfaceContainerHighest)
+            val surfaces =
+                listOf(
+                    colors.background,
+                    colors.surface,
+                    colors.surfaceVariant,
+                    colors.surfaceContainerLowest,
+                    colors.surfaceContainerLow,
+                    colors.surfaceContainer,
+                    colors.surfaceContainerHigh,
+                    colors.surfaceContainerHighest,
+                )
             for (surface in surfaces) {
                 assertEquals(1f, surface.alpha)
                 assertTrue(contrast(surface, colors.onSurface) >= 4.5, "Body text on neutral surface ($dark)")
-                assertTrue(contrast(surface, colors.onSurfaceVariant) >= 4.5, "Supporting text on neutral surface ($dark)")
+                assertTrue(
+                    contrast(surface, colors.onSurfaceVariant) >= 4.5,
+                    "Supporting text on neutral surface ($dark)",
+                )
             }
             assertTrue(contrast(colors.secondary, colors.onSecondary) >= 4.5, "Secondary action ($dark)")
         }
@@ -56,9 +67,10 @@ class DesignColorsTest {
         for (precision in 0..5) {
             val encoded = color.pdfRgb(precision)
             assertTrue(
-                Regex("[0-9]+(?:\\.[0-9]+)? [0-9]+(?:\\.[0-9]+)? [0-9]+(?:\\.[0-9]+)?").matches(
-                    encoded
-                )
+                Regex("[0-9]+(?:\\.[0-9]+)? [0-9]+(?:\\.[0-9]+)? [0-9]+(?:\\.[0-9]+)?")
+                    .matches(
+                        encoded,
+                    ),
             )
             val parsed = encoded.split(' ').map(String::toDouble)
             val tolerance = .5 / (0 until precision).fold(1) { value, _ -> value * 10 } + .000001

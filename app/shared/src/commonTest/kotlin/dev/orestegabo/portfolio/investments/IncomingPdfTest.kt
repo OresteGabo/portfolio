@@ -1,13 +1,15 @@
 package dev.orestegabo.portfolio.investments
 
-import kotlinx.coroutines.test.runTest
 import kotlin.test.*
+import kotlinx.coroutines.test.runTest
 
 class IncomingPdfTest {
     private val bytes = "%PDF-1.7 synthetic\n%%EOF".encodeToByteArray()
 
-    @Test fun nativeFacadePreservesMailboxPreparationDeliveryAndErrorBehavior() {
-        NativePdfInbox.dismiss(); NativePdfInbox.dismissError()
+    @Test
+    fun nativeFacadePreservesMailboxPreparationDeliveryAndErrorBehavior() {
+        NativePdfInbox.dismiss()
+        NativePdfInbox.dismissError()
         try {
             assertTrue(NativePdfInbox.offer(bytes.copyOf(), "composition-prepare", "allocation.pdf", true))
             val first = assertNotNull(NativePdfInbox.pending)
@@ -18,7 +20,8 @@ class IncomingPdfTest {
             assertTrue(NativePdfInbox.requiresPreparation)
             assertFalse(NativePdfInbox.offer(bytes.copyOf(), "composition-blocked"))
             assertNotNull(NativePdfInbox.error)
-            NativePdfInbox.dismissError(); assertNull(NativePdfInbox.error)
+            NativePdfInbox.dismissError()
+            assertNull(NativePdfInbox.error)
             NativePdfInbox.continueImport(first.id)
             assertSame(first, NativePdfInbox.take(first.id))
             assertNull(NativePdfInbox.pending)
@@ -32,11 +35,13 @@ class IncomingPdfTest {
             NativePdfInbox.reject("private native error")
             assertEquals(GENERAL_ERROR_MESSAGE, NativePdfInbox.error)
         } finally {
-            NativePdfInbox.dismiss(); NativePdfInbox.dismissError()
+            NativePdfInbox.dismiss()
+            NativePdfInbox.dismissError()
         }
     }
 
-    @Test fun oneFileSurvivesUntilItIsTakenAndCannotBeOverwritten() {
+    @Test
+    fun oneFileSurvivesUntilItIsTakenAndCannotBeOverwritten() {
         val inbox = PdfImportInbox()
         assertTrue(inbox.offer(bytes.copyOf(), "first-delivery"))
         val first = assertNotNull(inbox.pending)
@@ -53,7 +58,8 @@ class IncomingPdfTest {
         assertNull(inbox.pending)
     }
 
-    @Test fun sharedPdfWaitsForExplicitContinuationAndCancelClearsIt() {
+    @Test
+    fun sharedPdfWaitsForExplicitContinuationAndCancelClearsIt() {
         val inbox = PdfImportInbox()
         assertTrue(inbox.offer(bytes.copyOf(), "prepare", prepareFirst = true))
         val pdf = assertNotNull(inbox.pending)
@@ -69,7 +75,8 @@ class IncomingPdfTest {
         assertFalse(inbox.requiresPreparation)
     }
 
-    @Test fun emptyOversizedAndNonPdfFilesAreRejectedBeforeParsing() {
+    @Test
+    fun emptyOversizedAndNonPdfFilesAreRejectedBeforeParsing() {
         val inbox = PdfImportInbox()
         for (bad in listOf(byteArrayOf(), "not a PDF".encodeToByteArray(), ByteArray(MAX_PDF_BYTES + 1))) {
             assertFailsWith<IllegalArgumentException> { inbox.offer(bad, "bad") }
@@ -79,7 +86,8 @@ class IncomingPdfTest {
         assertEquals(GENERAL_ERROR_MESSAGE, inbox.error)
     }
 
-    @Test fun dismissalClearsTheTransferredBufferIncludingRetainedAliases() {
+    @Test
+    fun dismissalClearsTheTransferredBufferIncludingRetainedAliases() {
         val input = bytes.copyOf()
         val inbox = PdfImportInbox()
         inbox.offer(input, "owned-buffer")
@@ -93,7 +101,8 @@ class IncomingPdfTest {
         assertNull(inbox.error)
     }
 
-    @Test fun rejectedOffersAndDismissAfterTakeDoNotEraseCallerOrTransferredData() {
+    @Test
+    fun rejectedOffersAndDismissAfterTakeDoNotEraseCallerOrTransferredData() {
         val input = bytes.copyOf()
         val inbox = PdfImportInbox()
         inbox.offer(input, "first-copy")
@@ -110,26 +119,36 @@ class IncomingPdfTest {
         assertContentEquals(bytes, input)
     }
 
-    @Test fun everySupportedTypeUsesTheExistingParserWithoutOpeningThePickerAgain() = runTest {
-        val original = object : NativeActions {
-            override suspend fun pickPdf(onSelected: () -> Unit): ByteArray? = error("Do not reopen the picker")
-            override suspend fun savePdf(fileName: String, bytes: ByteArray): Boolean = error("Do not upload or export during parsing")
-            override fun openUrl(url: String) = error("No remote URL")
-            override fun shareText(text: String) = error("No sharing during parsing")
-        }
+    @Test
+    fun everySupportedTypeUsesTheExistingParserWithoutOpeningThePickerAgain() = runTest {
+        val original =
+            object : NativeActions {
+                override suspend fun pickPdf(onSelected: () -> Unit): ByteArray? = error("Do not reopen the picker")
+
+                override suspend fun savePdf(fileName: String, bytes: ByteArray): Boolean =
+                    error("Do not upload or export during parsing")
+
+                override fun openUrl(url: String) = error("No remote URL")
+
+                override fun shareText(text: String) = error("No sharing during parsing")
+            }
         for (kind in listOf("bond", "equity", "statement", "bond-issuance")) {
             var reads = 0
-            val engine = object : InvestmentEngine {
-                override var onProgress: (String) -> Unit = {}
-                override suspend fun run(command: String, payload: JsonRecord, pdf: ByteArray?): JsonRecord {
-                    assertEquals("pdf", command)
-                    assertContentEquals(bytes, pdf)
-                    reads++
-                    return JsonRecord().put("kind", kind)
+            val engine =
+                object : InvestmentEngine {
+                    override var onProgress: (String) -> Unit = {}
+
+                    override suspend fun run(command: String, payload: JsonRecord, pdf: ByteArray?): JsonRecord {
+                        assertEquals("pdf", command)
+                        assertContentEquals(bytes, pdf)
+                        reads++
+                        return JsonRecord().put("kind", kind)
+                    }
+
+                    override fun cancel() {}
+
+                    override fun destroy() {}
                 }
-                override fun cancel() {}
-                override fun destroy() {}
-            }
             val result = readPurchasePdf(ReceivedPdfActions(original, bytes), engine)
             assertEquals(kind, assertNotNull(result).text("kind"))
             assertEquals(1, reads)

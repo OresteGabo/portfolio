@@ -1,15 +1,20 @@
 package dev.orestegabo.portfolio.investments
 
+import kotlin.time.Instant
 import kotlinx.datetime.DatePeriod
-import kotlinx.datetime.minus
-import kotlinx.datetime.plus
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.minus
 import kotlinx.datetime.number
+import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
-import kotlin.time.Instant
 
-internal data class StockPricePoint(val date: LocalDate, val price: Double, val note: String, val contract: Boolean = false)
+internal data class StockPricePoint(
+    val date: LocalDate,
+    val price: Double,
+    val note: String,
+    val contract: Boolean = false,
+)
 
 internal fun yearlyPriceChartRange(today: LocalDate) = (today - DatePeriod(years = 1))..today
 
@@ -31,13 +36,14 @@ internal fun stockPriceHistory(
     quotes: JsonRecord?,
     ticker: String,
     period: ChartPeriod,
-    today: LocalDate
+    today: LocalDate,
 ): List<StockPricePoint> {
-    val start = when (period) {
-        ChartPeriod.MONTH -> today - DatePeriod(months = 1)
-        ChartPeriod.YEAR -> yearlyPriceChartRange(today).start
-        else -> LocalDate(1900, 1, 1)
-    }
+    val start =
+        when (period) {
+            ChartPeriod.MONTH -> today - DatePeriod(months = 1)
+            ChartPeriod.YEAR -> yearlyPriceChartRange(today).start
+            else -> LocalDate(1900, 1, 1)
+        }
     val points = mutableMapOf<LocalDate, StockPricePoint>()
     fun add(row: JsonRecord, key: String, contract: Boolean) {
         if (row.text("ticker") != ticker) return
@@ -46,8 +52,11 @@ internal fun stockPriceHistory(
         if (date < start || date > today || !price.isFinite() || price <= 0) return
         val low = row.optDouble("low", price)
         val high = row.optDouble("high", price)
-        val note = if (!contract) "Exchange close" else if (low.isFinite() && high.isFinite() && low > 0 && high > low)
-            "Contract prices ${money(low)}–${money(high)} · median" else "Contract trade"
+        val note =
+            if (!contract) "Exchange close"
+            else if (low.isFinite() && high.isFinite() && low > 0 && high > low)
+                "Contract prices ${money(low)}–${money(high)} · median"
+            else "Contract trade"
         points[date] = StockPricePoint(date, price, note, contract)
     }
     history?.rows("tradeObservations").orEmpty().forEach { add(it, "price", true) }
@@ -56,11 +65,19 @@ internal fun stockPriceHistory(
     val source = quotes?.optJSONObject("source")
     if (source != null && !source.optBoolean("stale")) {
         val published = source.text("publishedAt")
-        val date = runCatching { Instant.parse(published).toLocalDateTime(TimeZone.of("Africa/Kigali")).date }
-            .getOrNull() ?: runCatching { LocalDate.parse(published) }.getOrNull()
+        val date =
+            runCatching { Instant.parse(published).toLocalDateTime(TimeZone.of("Africa/Kigali")).date }.getOrNull()
+                ?: runCatching { LocalDate.parse(published) }.getOrNull()
         val quote = quotes.rows("quotes").find { it.text("ticker") == ticker }
-        if (date != null && quote != null && quote.optDouble("closing").isFinite()) add(JsonRecord().put("ticker", ticker).put("date", date.toString())
-            .put("closing", quote.optDouble("closing", Double.NaN)), "closing", false)
+        if (date != null && quote != null && quote.optDouble("closing").isFinite())
+            add(
+                JsonRecord()
+                    .put("ticker", ticker)
+                    .put("date", date.toString())
+                    .put("closing", quote.optDouble("closing", Double.NaN)),
+                "closing",
+                false,
+            )
     }
     return points.values.sortedBy { it.date }
 }

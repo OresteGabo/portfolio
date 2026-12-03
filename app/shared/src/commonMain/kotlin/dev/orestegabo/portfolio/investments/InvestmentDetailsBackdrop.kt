@@ -15,12 +15,22 @@ import androidx.compose.ui.unit.dp
 /** Scene-level decoration spans the app bar and content without taking space or handling input. */
 @Composable
 fun InvestmentDetailsBackdrop(enabled: Boolean, content: @Composable BoxScope.() -> Unit) {
-    Box(Modifier.fillMaxSize().then(if (enabled) Modifier.clipToBounds()
-        .background(MaterialTheme.colorScheme.background) else Modifier)) {
+    Box(
+        Modifier.fillMaxSize()
+            .then(
+                if (enabled) Modifier.clipToBounds().background(MaterialTheme.colorScheme.background) else Modifier,
+            ),
+    ) {
         if (enabled) {
             val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-            StructMark(Modifier.align(Alignment.TopEnd).offset(x = 84.dp, y = (-56).dp)
-                .size(320.dp).alpha(if (dark) 0.07f else 0.09f).clearAndSetSemantics {}, onDark = dark)
+            StructMark(
+                Modifier.align(Alignment.TopEnd)
+                    .offset(x = 84.dp, y = (-56).dp)
+                    .size(320.dp)
+                    .alpha(if (dark) 0.07f else 0.09f)
+                    .clearAndSetSemantics {},
+                onDark = dark,
+            )
         }
         content()
     }

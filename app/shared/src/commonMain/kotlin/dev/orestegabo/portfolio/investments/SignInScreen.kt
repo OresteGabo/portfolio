@@ -1,6 +1,5 @@
 package dev.orestegabo.portfolio.investments
 
-import dev.orestegabo.portfolio.design.StructColors
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -55,6 +54,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import dev.orestegabo.portfolio.design.StructColors
 import org.jetbrains.compose.resources.painterResource
 import portfolio.app.shared.generated.resources.Res
 import portfolio.app.shared.generated.resources.kigali_assets_36653828
@@ -64,7 +64,7 @@ internal fun SignInScreen(
     model: PortfolioModel,
     continueAsGuest: (() -> Unit)? = null,
     openIssueReport: (() -> Unit)? = null,
-    openLegal: () -> Unit
+    openLegal: () -> Unit,
 ) {
     val actions = LocalNativeActions.current
     val autofill = LocalAutofillManager.current
@@ -99,7 +99,7 @@ internal fun SignInScreen(
 
     Box(
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
-        contentAlignment = Alignment.TopCenter
+        contentAlignment = Alignment.TopCenter,
     ) {
         // 1. Immersive Full-Height Atmospheric Kigali Photo Background Layer
         Box(Modifier.fillMaxSize()) {
@@ -107,65 +107,66 @@ internal fun SignInScreen(
                 painter = painterResource(Res.drawable.kigali_assets_36653828),
                 contentDescription = null,
                 modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop
+                contentScale = ContentScale.Crop,
             )
             // Soft atmospheric gradient fading downward behind the lower form stack
             Box(
-                Modifier.fillMaxSize().background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            StructColors.Fixed.black.copy(alpha = 0.1f),
-                            StructColors.Fixed.black.copy(alpha = 0.35f),
-                            MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
-                            MaterialTheme.colorScheme.surface
+                Modifier.fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            colors =
+                                listOf(
+                                    StructColors.Fixed.black.copy(alpha = 0.1f),
+                                    StructColors.Fixed.black.copy(alpha = 0.35f),
+                                    MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
+                                    MaterialTheme.colorScheme.surface,
+                                ),
+                            startY = 0f,
+                            endY = 1800f,
                         ),
-                        startY = 0f,
-                        endY = 1800f
-                    )
-                )
+                    ),
             )
         }
 
         // 2. Core Layout: Everything stays in a single unified LazyColumn with imePadding
         LazyColumn(
-            Modifier
-                .widthIn(max = 480.dp)
+            Modifier.widthIn(max = 480.dp)
                 .fillMaxSize()
                 .imePadding(), // Resizes layout cleanly when soft keyboard appears without overlapping elements
-            contentPadding = PaddingValues(
-                start = 20.dp,
-                end = 20.dp,
-                top = 20.dp,
-                bottom = 24.dp
-            ),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            contentPadding =
+                PaddingValues(
+                    start = 20.dp,
+                    end = 20.dp,
+                    top = 20.dp,
+                    bottom = 24.dp,
+                ),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             // Keep the brand on the left; wrap language choices on narrow screens or large text.
             item {
                 FlowRow(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 4.dp),
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalArrangement = Arrangement.spacedBy(12.dp),
-                    itemVerticalAlignment = Alignment.CenterVertically
+                    itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(
-                            topStart = 24.dp,
-                            bottomStart = 8.dp,
-                            topEnd = 24.dp,
-                            bottomEnd = 24.dp
-                        ),
+                        shape =
+                            RoundedCornerShape(
+                                topStart = 24.dp,
+                                bottomStart = 8.dp,
+                                topEnd = 24.dp,
+                                bottomEnd = 24.dp,
+                            ),
                         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
                         tonalElevation = 6.dp,
                         shadowElevation = 8.dp,
-                        modifier = Modifier.wrapContentWidth()
+                        modifier = Modifier.wrapContentWidth(),
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             StructMark(Modifier.size(32.dp))
                             Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
@@ -173,13 +174,13 @@ internal fun SignInScreen(
                                     "INZIRA",
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary
+                                    color = MaterialTheme.colorScheme.primary,
                                 )
                                 AppText(
                                     if (register) "Create account" else "Welcome back",
                                     Modifier.semantics { heading() },
                                     style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight.Bold,
                                 )
                             }
                         }
@@ -203,10 +204,12 @@ internal fun SignInScreen(
                             change = { email = it },
                             icon = Icons.Outlined.AlternateEmail,
                             input = CredentialInput.USERNAME,
-                            content = (if (register) ContentType.NewUsername else ContentType.Username) + ContentType.EmailAddress,
+                            content =
+                                (if (register) ContentType.NewUsername else ContentType.Username) +
+                                    ContentType.EmailAddress,
                             enabled = !model.busy,
                             imeAction = ImeAction.Next,
-                            onIme = { passwordFocus.requestFocus() }
+                            onIme = { passwordFocus.requestFocus() },
                         )
 
                         CredentialField(
@@ -220,7 +223,7 @@ internal fun SignInScreen(
                             focusRequester = passwordFocus,
                             helper = if (register && password.length < 15) "At least 15 characters required" else null,
                             imeAction = if (register) ImeAction.Next else ImeAction.Go,
-                            onIme = { if (register) confirmationFocus.requestFocus() else submit() }
+                            onIme = { if (register) confirmationFocus.requestFocus() else submit() },
                         )
 
                         if (register) {
@@ -234,7 +237,7 @@ internal fun SignInScreen(
                                 enabled = !model.busy,
                                 focusRequester = confirmationFocus,
                                 imeAction = ImeAction.Next,
-                                onIme = { invitationFocus.requestFocus() }
+                                onIme = { invitationFocus.requestFocus() },
                             )
                             CredentialField(
                                 label = "Invitation code",
@@ -244,41 +247,43 @@ internal fun SignInScreen(
                                 enabled = !model.busy,
                                 focusRequester = invitationFocus,
                                 imeAction = ImeAction.Done,
-                                onIme = ::submit
+                                onIme = ::submit,
                             )
                         }
 
                         val canRemember = model.secureSignInAvailable && !model.busy
                         Row(
-                            Modifier.fillMaxWidth().heightIn(min = 42.dp)
+                            Modifier.fillMaxWidth()
+                                .heightIn(min = 42.dp)
                                 .toggleable(
                                     value = savePassword,
                                     enabled = canRemember,
                                     role = Role.Checkbox,
-                                    onValueChange = { savePassword = it }
+                                    onValueChange = { savePassword = it },
                                 )
                                 .padding(vertical = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Checkbox(
                                 savePassword,
                                 null,
                                 modifier = Modifier.size(24.dp),
-                                enabled = canRemember
+                                enabled = canRemember,
                             )
                             Spacer(Modifier.width(10.dp))
                             Column(
                                 Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
                             ) {
                                 AppText(
                                     "Save sign-in with ${localized(model.unlockLabel)}",
-                                    style = MaterialTheme.typography.bodyMedium
+                                    style = MaterialTheme.typography.bodyMedium,
                                 )
                                 AppText(
-                                    if (model.secureSignInAvailable) "Securely saved on this device" else "Set up device authentication first",
+                                    if (model.secureSignInAvailable) "Securely saved on this device"
+                                    else "Set up device authentication first",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                         }
@@ -287,11 +292,14 @@ internal fun SignInScreen(
                             onClick = ::submit,
                             enabled = canSubmit,
                             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                            shape = RoundedCornerShape(16.dp)
+                            shape = RoundedCornerShape(16.dp),
                         ) {
                             if (model.busy) {
-                                InziraLoadingMark(active = true, modifier = Modifier.size(24.dp),
-                                    tint = LocalContentColor.current)
+                                InziraLoadingMark(
+                                    active = true,
+                                    modifier = Modifier.size(24.dp),
+                                    tint = LocalContentColor.current,
+                                )
                                 Spacer(Modifier.width(10.dp))
                             }
                             AppText(if (model.busy) "Signing in…" else if (register) "Create account" else "Sign in")
@@ -304,9 +312,12 @@ internal fun SignInScreen(
                                 register = !register
                             },
                             enabled = !model.busy,
-                            modifier = Modifier.align(Alignment.CenterHorizontally)
+                            modifier = Modifier.align(Alignment.CenterHorizontally),
                         ) {
-                            AppText(if (register) "Already have an account? Sign in" else "Have an invitation code? Create account")
+                            AppText(
+                                if (register) "Already have an account? Sign in"
+                                else "Have an invitation code? Create account",
+                            )
                         }
                     }
                 }
@@ -315,16 +326,14 @@ internal fun SignInScreen(
             // Footer Links inside the scrollable column to prevent overlap collisions
             item {
                 Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 8.dp),
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(2.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     if (model.guestPath != null) {
                         OutlinedButton(
                             onClick = model::returnToGuest,
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 42.dp)
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 42.dp),
                         ) {
                             AppText("Return to Guest")
                         }
@@ -332,7 +341,7 @@ internal fun SignInScreen(
                         continueAsGuest?.let {
                             OutlinedButton(
                                 onClick = it,
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 42.dp)
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 42.dp),
                             ) {
                                 AppText("Continue as Guest")
                             }
@@ -342,7 +351,7 @@ internal fun SignInScreen(
                     Row(
                         Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceEvenly,
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         if (openIssueReport != null) {
                             TextButton(onClick = openIssueReport) { AppText("Report a problem") }

@@ -3,7 +3,8 @@ package dev.orestegabo.portfolio.investments
 import kotlin.test.*
 
 class NumberPrivacyTest {
-    @Test fun amountsQuantitiesAndRatesUseFixedMasksWithoutDisclosingLength() {
+    @Test
+    fun amountsQuantitiesAndRatesUseFixedMasksWithoutDisclosingLength() {
         assertEquals("RWF ••••", maskFinancialNumbers("RWF 340,728"))
         assertEquals("RWF ••••", maskFinancialNumbers("RWF −9,999,999,999"))
         assertEquals("•••• shares · Cost RWF ••••", maskFinancialNumbers("500 shares · Cost RWF 340,728"))
@@ -11,14 +12,21 @@ class NumberPrivacyTest {
         assertEquals("USD ••••", maskFinancialNumbers("USD 123.45"))
         assertEquals("RWF ••••", maskFinancialNumbers("RWF 1 000 000"))
     }
-    @Test fun datesAndNonNumericLabelsRemainUsefulButAccountNumbersAreConcealed() {
-        assertEquals("Missing PDF · 2026-10-24 · RWF ••••", maskFinancialNumbers("Missing PDF · 2026-10-24 · RWF 1200000"))
+
+    @Test
+    fun datesAndNonNumericLabelsRemainUsefulButAccountNumbersAreConcealed() {
+        assertEquals(
+            "Missing PDF · 2026-10-24 · RWF ••••",
+            maskFinancialNumbers("Missing PDF · 2026-10-24 · RWF 1200000"),
+        )
         assertEquals("2026-10-24", maskFinancialNumbers("2026-10-24"))
         assertEquals("Account AC••••", maskFinancialNumbers("Account AC12345678"))
         assertEquals("Pending", maskFinancialNumbers("Pending"))
         assertEquals("Unavailable", maskFinancialNumbers("Unavailable"))
     }
-    @Test fun displayMaskingCannotMutateAmountsUsedForCalculations() {
+
+    @Test
+    fun displayMaskingCannotMutateAmountsUsedForCalculations() {
         val amount = 340728.0
         val formatted = money(amount)
         maskFinancialNumbers(formatted)

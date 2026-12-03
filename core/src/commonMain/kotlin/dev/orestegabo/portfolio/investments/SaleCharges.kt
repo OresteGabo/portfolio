@@ -1,13 +1,13 @@
 package dev.orestegabo.portfolio.investments
 
 /**
- * Compare non-negative fees + tax against proceeds in the decimal meaning of the input values.
- * No rounding or epsilon is applied: even a sub-cent excess must fail admission. Double remains
- * the existing input contract; digits lost before this boundary cannot be recovered.
+ * Compare non-negative fees + tax against proceeds in the decimal meaning of the input values. No rounding or epsilon
+ * is applied: even a sub-cent excess must fail admission. Double remains the existing input contract; digits lost
+ * before this boundary cannot be recovered.
  *
- * This comparison aligns decimal digits as integers, rather than adding binary Doubles or
- * rounding a money sum. It also avoids imposing Foundation decimal exponent/precision limits
- * on validation. It does not calculate a persisted amount or change monetary rounding.
+ * This comparison aligns decimal digits as integers, rather than adding binary Doubles or rounding a money sum. It also
+ * avoids imposing Foundation decimal exponent/precision limits on validation. It does not calculate a persisted amount
+ * or change monetary rounding.
  */
 internal fun saleChargesWithinProceeds(fees: Double, tax: Double, gross: Double): Boolean {
     require(listOf(fees, tax, gross).all { it.isFinite() && it >= 0 })

@@ -6,27 +6,37 @@ import android.view.MotionEvent
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.test.core.app.ActivityScenario
+import java.io.File
 import org.junit.Assert.*
 import org.junit.Test
-import java.io.File
 
 /** Synthetic account only; hints explain privacy without revealing values or changing the setting. */
 class HiddenNumbersHintTest {
-    @Test fun hiddenValuesAndWidgetEntryExplainHowToShowNumbersWithoutRevealingThem() {
+    @Test
+    fun hiddenValuesAndWidgetEntryExplainHowToShowNumbersWithoutRevealingThem() {
         val ui = UsabilityTestDriver()
         val hint = "To show numbers, turn off Hide numbers in Settings."
-        val actions = object : NativeActions {
-            override suspend fun pickPdf(onSelected: () -> Unit): ByteArray? = null
-            override suspend fun savePdf(fileName: String, bytes: ByteArray) = false
-            override fun openUrl(url: String) = error("No external navigation")
-            override fun shareText(text: String) = error("No external sharing")
-        }
-        val engine = object : InvestmentEngine {
-            override var onProgress: (String) -> Unit = {}
-            override suspend fun run(command: String, payload: JsonRecord, pdf: ByteArray?): JsonRecord = error("No import")
-            override fun cancel() = Unit
-            override fun destroy() = Unit
-        }
+        val actions =
+            object : NativeActions {
+                override suspend fun pickPdf(onSelected: () -> Unit): ByteArray? = null
+
+                override suspend fun savePdf(fileName: String, bytes: ByteArray) = false
+
+                override fun openUrl(url: String) = error("No external navigation")
+
+                override fun shareText(text: String) = error("No external sharing")
+            }
+        val engine =
+            object : InvestmentEngine {
+                override var onProgress: (String) -> Unit = {}
+
+                override suspend fun run(command: String, payload: JsonRecord, pdf: ByteArray?): JsonRecord =
+                    error("No import")
+
+                override fun cancel() = Unit
+
+                override fun destroy() = Unit
+            }
         UsabilityPreferences().use {
             UiQualityPortfolioFixture().use { fixture ->
                 ActivityScenario.launch(GuestExperienceHostActivity::class.java).use { scene ->
@@ -38,7 +48,10 @@ class HiddenNumbersHintTest {
                     scene.onActivity { host ->
                         fixture.model.toggleNumberVisibility()
                         host.setContent {
-                            CompositionLocalProvider(LocalNativeActions provides actions, LocalImportEngine provides engine) {
+                            CompositionLocalProvider(
+                                LocalNativeActions provides actions,
+                                LocalImportEngine provides engine,
+                            ) {
                                 InvestmentApp(fixture.model)
                             }
                         }
@@ -46,17 +59,29 @@ class HiddenNumbersHintTest {
                     val hidden = ui.await("Financial numbers hidden")
                     val bounds = Rect().also(hidden::getBoundsInScreen)
                     val down = SystemClock.uptimeMillis()
-                    for ((action, time) in listOf(MotionEvent.ACTION_DOWN to down, MotionEvent.ACTION_UP to down + 50)) {
-                        val event = MotionEvent.obtain(down, time, action, bounds.exactCenterX(), bounds.exactCenterY(), 0)
-                        try { assertTrue(ui.instrumentation.uiAutomation.injectInputEvent(event, true)) }
-                        finally { event.recycle() }
+                    for ((action, time) in
+                        listOf(MotionEvent.ACTION_DOWN to down, MotionEvent.ACTION_UP to down + 50)) {
+                        val event =
+                            MotionEvent.obtain(down, time, action, bounds.exactCenterX(), bounds.exactCenterY(), 0)
+                        try {
+                            assertTrue(ui.instrumentation.uiAutomation.injectInputEvent(event, true))
+                        } finally {
+                            event.recycle()
+                        }
                     }
                     ui.await(hint)
                     val screenshot = requireNotNull(ui.instrumentation.uiAutomation.takeScreenshot())
-                    try { screenshot.writeGolden(File(ui.instrumentation.targetContext.cacheDir, "hidden-numbers-hint.png")) }
-                    finally { screenshot.recycle() }
+                    try {
+                        screenshot.writeGolden(
+                            File(ui.instrumentation.targetContext.cacheDir, "hidden-numbers-hint.png"),
+                        )
+                    } finally {
+                        screenshot.recycle()
+                    }
                     assertTrue(fixture.model.numbersHidden)
-                    assertFalse(ui.nodes().any { it.isVisibleToUser && it.text?.toString()?.contains("10,000") == true })
+                    assertFalse(
+                        ui.nodes().any { it.isVisibleToUser && it.text?.toString()?.contains("10,000") == true },
+                    )
                     ui.click("Got it")
                     // Screen-reader users get the same explanation.
                     ui.click("Financial numbers hidden")

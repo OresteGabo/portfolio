@@ -3,7 +3,8 @@ package dev.orestegabo.portfolio.investments
 import kotlin.test.*
 
 class PublicDataPublicationTest {
-    @Test fun ownerAndExplicitPublishersAreRecognizedWhileUnknownUsersFailClosed() {
+    @Test
+    fun ownerAndExplicitPublishersAreRecognizedWhileUnknownUsersFailClosed() {
         assertFalse(mayPublishSharedData(null))
         assertFalse(mayPublishSharedData(JsonRecord()))
         assertFalse(mayPublishSharedData(JsonRecord().put("id", "owner")))

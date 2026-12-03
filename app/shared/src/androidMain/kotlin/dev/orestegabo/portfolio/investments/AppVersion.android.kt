@@ -10,11 +10,13 @@ internal actual fun rememberAppVersion(): AppVersion? {
     val context = LocalContext.current
     return remember(context) {
         runCatching {
-            @Suppress("DEPRECATION")
-            val info = context.packageManager.getPackageInfo(context.packageName, 0)
-            info.versionName?.takeIf { it.isNotBlank() }?.let {
-                AppVersion(it, PackageInfoCompat.getLongVersionCode(info).toString())
-            }
-        }.getOrNull()
+            @Suppress("DEPRECATION") val info = context.packageManager.getPackageInfo(context.packageName, 0)
+            info.versionName
+                ?.takeIf { it.isNotBlank() }
+                ?.let {
+                    AppVersion(it, PackageInfoCompat.getLongVersionCode(info).toString())
+                }
+        }
+            .getOrNull()
     }
 }

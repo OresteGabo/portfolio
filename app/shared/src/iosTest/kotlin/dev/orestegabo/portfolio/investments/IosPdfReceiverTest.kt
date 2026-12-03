@@ -1,12 +1,14 @@
 @file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
+
 package dev.orestegabo.portfolio.investments
 
+import kotlin.test.*
 import kotlinx.coroutines.test.runTest
 import platform.Foundation.*
-import kotlin.test.*
 
 class IosPdfReceiverTest {
-    @Test fun nativeFileHandoffReadsBoundedBytesAndNeverDeletesTheOriginalOrLoadsRemoteUrls() = runTest {
+    @Test
+    fun nativeFileHandoffReadsBoundedBytesAndNeverDeletesTheOriginalOrLoadsRemoteUrls() = runTest {
         val manager = NSFileManager.defaultManager
         val directory = NSTemporaryDirectory() + "struct-share-test-" + NSUUID().UUIDString
         manager.createDirectoryAtPath(directory, true, null, null)
@@ -19,7 +21,9 @@ class IosPdfReceiverTest {
             val inbox = PdfImportInbox()
             assertTrue(inbox.offer(readIosSharedPdf(original), "ios-open-in"))
             assertContentEquals(bytes, inbox.pending!!.bytes)
-            assertFailsWith<IllegalArgumentException> { readIosSharedPdf(NSURL.URLWithString("https://example.invalid/private.pdf")!!) }
+            assertFailsWith<IllegalArgumentException> {
+                readIosSharedPdf(NSURL.URLWithString("https://example.invalid/private.pdf")!!)
+            }
             assertTrue(ByteArray(MAX_PDF_BYTES + 1).toData().writeToURL(original, true))
             assertFailsWith<IllegalArgumentException> { readIosSharedPdf(original) }
             assertTrue(manager.fileExistsAtPath(original.path!!))
@@ -36,7 +40,11 @@ class IosPdfReceiverTest {
                 val traversal = NSURL.fileURLWithPath("$inboxDirectory/../" + outside.lastPathComponent)
                 assertContentEquals(bytes, readIosSharedPdf(traversal))
                 assertTrue(manager.fileExistsAtPath(outside.path!!))
-            } finally { manager.removeItemAtURL(outside, null) }
-        } finally { manager.removeItemAtPath(directory, null) }
+            } finally {
+                manager.removeItemAtURL(outside, null)
+            }
+        } finally {
+            manager.removeItemAtPath(directory, null)
+        }
     }
 }

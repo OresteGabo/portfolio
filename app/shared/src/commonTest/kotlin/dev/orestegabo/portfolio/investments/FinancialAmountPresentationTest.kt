@@ -3,11 +3,13 @@ package dev.orestegabo.portfolio.investments
 import kotlin.test.*
 
 class FinancialAmountPresentationTest {
-    @Test fun absentInvalidAndNonFiniteAmountsAreNotReportedAsZero() {
+    @Test
+    fun absentInvalidAndNonFiniteAmountsAreNotReportedAsZero() {
         val before = AppLanguage.preference
         try {
             AppLanguage.select("en")
-            for (record in listOf(JsonRecord(), JsonRecord("""{"value":null}"""), JsonRecord("""{"value":"invalid"}"""))) {
+            for (record in
+                listOf(JsonRecord(), JsonRecord("""{"value":null}"""), JsonRecord("""{"value":"invalid"}"""))) {
                 assertEquals("Unavailable", recordAmountText(record, "value"))
             }
             for (value in listOf(null, Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY)) {
@@ -20,10 +22,13 @@ class FinancialAmountPresentationTest {
             AppLanguage.select("fr")
             assertEquals("Indisponible", recordAmountText(JsonRecord(), "value"))
             assertEquals("RWF 36\u202f615,6", recordAmountText(JsonRecord().put("value", 36615.6), "value"))
-        } finally { AppLanguage.select(before) }
+        } finally {
+            AppLanguage.select(before)
+        }
     }
 
-    @Test fun incompleteProjectionDoesNotBecomeAnArtificialZeroOrBridgeAMissingMonth() {
+    @Test
+    fun incompleteProjectionDoesNotBecomeAnArtificialZeroOrBridgeAMissingMonth() {
         val valid = listOf(JsonRecord().put("totalAccountValue", 0), JsonRecord().put("totalAccountValue", 120.25))
         assertEquals(listOf(0.0, 120.25), projectionChartValues(valid))
         assertNull(projectionChartValues(valid + JsonRecord()))

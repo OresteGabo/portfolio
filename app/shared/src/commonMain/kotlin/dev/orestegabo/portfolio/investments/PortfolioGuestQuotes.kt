@@ -13,13 +13,26 @@ internal class PortfolioGuestQuotes(
     private val currentGeneration: () -> Int,
     private val personalMode: () -> Boolean,
 ) {
-    private val generation get() = currentGeneration()
-    private val isPersonal get() = personalMode()
-    var guestQuotes by mutableStateOf<GuestQuoteSnapshot?>(null); private set
-    var guestQuotesRefreshing by mutableStateOf(false); private set
-    var guestQuotesFailed by mutableStateOf(false); private set
-    val guestQuotesEnabled get() = guestMarketData?.enabled == true
+    private val generation
+        get() = currentGeneration()
+
+    private val isPersonal
+        get() = personalMode()
+
+    var guestQuotes by mutableStateOf<GuestQuoteSnapshot?>(null)
+        private set
+
+    var guestQuotesRefreshing by mutableStateOf(false)
+        private set
+
+    var guestQuotesFailed by mutableStateOf(false)
+        private set
+
+    val guestQuotesEnabled
+        get() = guestMarketData?.enabled == true
+
     private var guestQuoteJob: Job? = null
+
     fun refresh() {
         if (!isPersonal || !guestQuotesEnabled || guestQuoteJob?.isActive == true) return
         val token = generation
@@ -30,14 +43,28 @@ internal class PortfolioGuestQuotes(
                 val saved = guestMarketData?.load()
                 if (current()) guestQuotes = saved
                 val latest = guestMarketData?.refresh()
-                if (current()) { guestQuotes = latest; guestQuotesFailed = false }
-            } catch (cancelled: CancellationException) { throw cancelled }
-            catch (_: Exception) { if (current()) guestQuotesFailed = true }
-            finally { if (current()) { guestQuotesRefreshing = false; guestQuoteJob = null } }
+                if (current()) {
+                    guestQuotes = latest
+                    guestQuotesFailed = false
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                if (current()) guestQuotesFailed = true
+            } finally {
+                if (current()) {
+                    guestQuotesRefreshing = false
+                    guestQuoteJob = null
+                }
+            }
         }
     }
+
     fun stop() {
-        guestQuoteJob?.cancel(); guestQuoteJob = null; guestQuotes = null
-        guestQuotesRefreshing = false; guestQuotesFailed = false
+        guestQuoteJob?.cancel()
+        guestQuoteJob = null
+        guestQuotes = null
+        guestQuotesRefreshing = false
+        guestQuotesFailed = false
     }
 }

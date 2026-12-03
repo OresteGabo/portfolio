@@ -6,9 +6,25 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class SaleChargesDecimalOracleTest {
-    @Test fun comparisonMatchesIndependentBigDecimalOracleIncludingExtremeExponents() {
-        val boundary = listOf(0.0, -0.0, Double.MIN_VALUE, 1e-300, .004, .005, .1, .2, .3,
-            1.005, 10_000_000_000_000.01, 1e15, 1e300, Double.MAX_VALUE)
+    @Test
+    fun comparisonMatchesIndependentBigDecimalOracleIncludingExtremeExponents() {
+        val boundary =
+            listOf(
+                0.0,
+                -0.0,
+                Double.MIN_VALUE,
+                1e-300,
+                .004,
+                .005,
+                .1,
+                .2,
+                .3,
+                1.005,
+                10_000_000_000_000.01,
+                1e15,
+                1e300,
+                Double.MAX_VALUE,
+            )
         fun verify(fees: Double, tax: Double, gross: Double) {
             val expected = BigDecimal.valueOf(fees) + BigDecimal.valueOf(tax) <= BigDecimal.valueOf(gross)
             assertEquals(expected, saleChargesWithinProceeds(fees, tax, gross), "$fees + $tax <= $gross")
