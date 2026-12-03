@@ -7,7 +7,6 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlinx.cinterop.*
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import platform.CoreGraphics.CGRectMake
@@ -234,41 +233,12 @@ private class IosActions : NativeActions {
             onSelected()
             val access = url.startAccessingSecurityScopedResource()
             try {
-                withContext(Dispatchers.Default) {
-                    val stream = NSInputStream(uRL = url)
-                    stream.open()
-                    try {
-                        val chunks = mutableListOf<ByteArray>()
-                        var total = 0
-                        val buffer = ByteArray(8192)
-                        while (true) {
-                            ensureActive()
-                            val count =
-                                buffer
-                                    .usePinned {
-                                        stream.read(it.addressOf(0).reinterpret(), maxLength = buffer.size.toULong())
-                                    }
-                                    .toInt()
-                            require(count >= 0) { "Could not read the selected PDF." }
-                            if (count == 0) break
-                            total += count
-                            require(total <= if (backup) BACKUP_MAX_BYTES else MAX_PDF_BYTES) {
-                                if (backup) "Choose a backup of up to 48 MB." else "Choose a PDF of up to 10 MB."
-                            }
-                            chunks += buffer.copyOf(count)
-                        }
-                        require(total > 0) { "The selected PDF is empty." }
-                        ByteArray(total).also { output ->
-                            var offset = 0
-                            chunks.forEach {
-                                it.copyInto(output, offset)
-                                offset += it.size
-                            }
-                        }
-                    } finally {
-                        stream.close()
-                    }
-                }
+                readIosDocumentBytes(
+                    url,
+                    maxBytes = if (backup) BACKUP_MAX_BYTES else MAX_PDF_BYTES,
+                    oversizeMessage = if (backup) "Choose a backup of up to 48 MB." else "Choose a PDF of up to 10 MB.",
+                    emptyFileMessage = "The selected PDF is empty.",
+                )
             } finally {
                 if (access) url.stopAccessingSecurityScopedResource()
             }

@@ -99,7 +99,7 @@ internal class IosPdfTextExtractor {
                             .toList()
                     text = layoutOcrText(blocks)
                 }
-                if (text.count { !it.isWhitespace() } < 80) {
+                if (needsPdfTextRecognition(text)) {
                     require(++scans <= MAX_OCR_PAGES) { PDF_READ_ERROR }
                     usedOcr = true
                     withContext(Dispatchers.Main) { onProgress("Recognizing page ${index + 1u} on this device…") }
@@ -136,13 +136,7 @@ internal class IosPdfTextExtractor {
         val bounds = page.boundsForBox(kPDFDisplayBoxMediaBox)
         val dimensions = bounds.useContents { size.width to size.height }
         require(dimensions.first > 0 && dimensions.second > 0) { PDF_READ_ERROR }
-        val scale =
-            minOf(
-                3.0,
-                kotlin.math.sqrt(8_000_000.0 / (dimensions.first * dimensions.second)),
-                4096 / dimensions.first,
-                4096 / dimensions.second,
-            )
+        val scale = pdfOcrRenderScale(dimensions.first, dimensions.second)
         val format =
             UIGraphicsImageRendererFormat().apply {
                 this.scale = 1.0

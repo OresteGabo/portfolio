@@ -21,7 +21,7 @@ import dev.orestegabo.portfolio.design.StructColors
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.FileOutputStream
-import kotlin.math.*
+import kotlin.math.max
 import kotlinx.coroutines.*
 
 /**
@@ -55,7 +55,7 @@ internal class AndroidPdfTextExtractor(private val context: Context) {
                                     endPage = index + 1
                                 }
                             var text = stripper.getText(document)
-                            if (text.count { !it.isWhitespace() } < 80) {
+                            if (needsPdfTextRecognition(text)) {
                                 require(++scans <= MAX_OCR_PAGES) { PDF_READ_ERROR }
                                 if (renderer == null) {
                                     fd = openUnlinkedPdf(bytes)
@@ -66,13 +66,7 @@ internal class AndroidPdfTextExtractor(private val context: Context) {
                                 val bitmap =
                                     renderer!!.openPage(index).use { page ->
                                         require(page.width > 0 && page.height > 0) { PDF_READ_ERROR }
-                                        val scale =
-                                            minOf(
-                                                3.0,
-                                                sqrt(8_000_000.0 / (page.width.toDouble() * page.height)),
-                                                4096.0 / page.width,
-                                                4096.0 / page.height,
-                                            )
+                                        val scale = pdfOcrRenderScale(page.width.toDouble(), page.height.toDouble())
                                         Bitmap.createBitmap(
                                                 max(1, (page.width * scale).toInt()),
                                                 max(1, (page.height * scale).toInt()),

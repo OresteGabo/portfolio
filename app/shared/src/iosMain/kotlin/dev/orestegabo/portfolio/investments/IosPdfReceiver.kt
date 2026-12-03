@@ -2,9 +2,15 @@
 
 package dev.orestegabo.portfolio.investments
 
-import kotlinx.cinterop.*
-import kotlinx.coroutines.*
-import platform.Foundation.*
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import platform.Foundation.NSFileManager
+import platform.Foundation.NSHomeDirectory
+import platform.Foundation.NSURL
+import platform.Foundation.NSUUID
 
 /** Open In uses a system-provided local URL; never fetch arbitrary remote URLs. */
 object IosPdfReceiver {
@@ -59,36 +65,7 @@ internal suspend fun readIosSharedPdf(file: NSURL): ByteArray {
     require(file.fileURL) { "Could not open the selected PDF." }
     val access = file.startAccessingSecurityScopedResource()
     try {
-        return withContext(Dispatchers.Default) {
-            val stream = NSInputStream(uRL = file)
-            stream.open()
-            try {
-                val chunks = mutableListOf<ByteArray>()
-                var total = 0
-                val buffer = ByteArray(8192)
-                while (true) {
-                    ensureActive()
-                    val count =
-                        buffer
-                            .usePinned { stream.read(it.addressOf(0).reinterpret(), maxLength = buffer.size.toULong()) }
-                            .toInt()
-                    require(count >= 0) { "Could not read the selected PDF." }
-                    if (count == 0) break
-                    total += count
-                    require(total <= MAX_PDF_BYTES) { "Choose a PDF of up to 10 MB." }
-                    chunks += buffer.copyOf(count)
-                }
-                ByteArray(total).also { output ->
-                    var offset = 0
-                    chunks.forEach {
-                        it.copyInto(output, offset)
-                        offset += it.size
-                    }
-                }
-            } finally {
-                stream.close()
-            }
-        }
+        return readIosDocumentBytes(file, MAX_PDF_BYTES, "Choose a PDF of up to 10 MB.")
     } finally {
         if (access) file.stopAccessingSecurityScopedResource()
         // Delete only the system's copy in our own Inbox, never the sender's original.

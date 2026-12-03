@@ -1,9 +1,15 @@
 package dev.orestegabo.portfolio.investments
 
 import kotlin.concurrent.Volatile
-import kotlinx.coroutines.*
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 
 /** Serialized local operations. Both platforms use the same Kotlin rules and simulator. */
 open class KotlinInvestmentEngine(
@@ -25,13 +31,18 @@ open class KotlinInvestmentEngine(
                         "pdf" -> {
                             val (text, ocr) = extract(requireNotNull(pdf)) { onProgress(it) }
                             ensureActive()
-                            try {
-                                InvestmentDocumentRules.parse(text, ocr)
-                            } catch (_: DocumentParseException) {
-                                error(
-                                    "Could not recognize this PDF. Use a BNR application form or result, share purchase contract or BK Capital statement.",
-                                )
-                            }
+                            // Parsing bounded text is synchronous; a single regex match is not preemptible.
+                            val parsed =
+                                try {
+                                    InvestmentDocumentRules.parse(text, ocr)
+                                } catch (_: DocumentParseException) {
+                                    ensureActive()
+                                    error(
+                                        "Could not recognize this PDF. Use a BNR application form or result, share purchase contract or BK Capital statement.",
+                                    )
+                                }
+                            ensureActive()
+                            parsed
                         }
                         else -> error("Unknown investment operation.")
                     }
