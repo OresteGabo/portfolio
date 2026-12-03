@@ -75,7 +75,7 @@ class EquityDocumentEdgeCasesTest {
     }
 
     @Test
-    fun existingLookupPairsResolveWhileUnknownAndPublishedFullBokCodesExposeTheMappingGap() {
+    fun existingLookupPairsResolveWhileUnknownCodesRemainMissing() {
         val bok = completeReview(contract).getJSONObject("fields")
         assertEquals("BOK", bok.text("ticker"))
         assertEquals("RW000A1JCYA", bok.text("isin"))
@@ -86,13 +86,12 @@ class EquityDocumentEdgeCasesTest {
                 .getJSONObject("fields")
         assertEquals("IMR", imr.text("ticker"))
         assertEquals("RW000A2DN989", imr.text("isin"))
-        // The historical CMA 2016/2017 table lists the full BOK code; this does not expand the lookup.
-        for (isin in listOf("RWTESTUNKNOWN", "RW000A1JCYA5")) {
-            val parsed = review(contract.replace("RW000A1JCYA", isin))
-            assertEquals(isin, parsed.getJSONObject("fields").text("isin"))
-            assertEquals("", parsed.getJSONObject("fields").text("ticker"))
-            assertEquals(listOf("ticker"), missing(parsed), isin)
-        }
+        // Canonical company coverage lives in EquityCompanyPurchaseTest; unknown codes must still block saving.
+        val unknown = "RWTESTUNKNOWN"
+        val parsed = review(contract.replace("RW000A1JCYA", unknown))
+        assertEquals(unknown, parsed.getJSONObject("fields").text("isin"))
+        assertEquals("", parsed.getJSONObject("fields").text("ticker"))
+        assertEquals(listOf("ticker"), missing(parsed))
     }
 
     @Test

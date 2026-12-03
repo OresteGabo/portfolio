@@ -35,6 +35,25 @@ private const val MONTH_ABBREVIATION_LENGTH = 3
 private val tickerPattern = Regex("[A-Z][A-Z0-9]{1,${MAX_TICKER_LENGTH - 1}}")
 private val isinPattern = Regex("[A-Z0-9]{$MIN_ISIN_LENGTH,$MAX_ISIN_LENGTH}")
 
+// RSE equity-market ISIN table:
+// https://rse.rw/IMG/pdf/rwanda_stock_exchange_market_report_for_friday_19th_july_2024_.pdf
+// Resolve exact identifiers rather than guessing a company from its printed name or truncating ISINs.
+private val rseTickersByIsin =
+    mapOf(
+        "RW000A1JCYA5" to "BOK",
+        // Existing broker imports/fixtures also use this shortened BK identifier; retain it without rewriting evidence.
+        "RW000A1JCYA" to "BOK",
+        "RW000A2DN989" to "IMR",
+        "RW000A1H63N6" to "BLR",
+        "KE0000000315" to "KCB",
+        "KE0000000380" to "NMG",
+        "KE0000000489" to "USL",
+        "KE0000000554" to "EQTY",
+        "ZAE000244737" to "RHB",
+        "RW000A3CNNB4" to "MTNR",
+        "RW000A2QAPH5" to "CMR",
+    )
+
 // pattern() keeps the existing case-insensitive matching of document labels and month names.
 private val equityDatePattern =
     pattern(
@@ -318,12 +337,7 @@ private fun String.readEquityContractFields(): ParsedEquityContract {
     val cdsAccountNo = captureField(cdsAccountPattern)
     val cdsReference = captureField(cdsReferencePattern)
     val tradeReportId = captureField(tradeReportPattern)
-    val ticker = isin?.let {
-        mapOf(
-            "RW000A1JCYA" to "BOK",
-            "RW000A2DN989" to "IMR",
-        )[it]
-    }
+    val ticker = isin?.let(rseTickersByIsin::get)
 
     return ParsedEquityContract(
         securityName = securityName,
