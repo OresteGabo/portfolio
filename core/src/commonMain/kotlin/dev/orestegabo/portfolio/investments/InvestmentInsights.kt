@@ -1,6 +1,17 @@
 package dev.orestegabo.portfolio.investments
 
-import kotlinx.datetime.*
+import kotlin.math.abs
+import kotlinx.datetime.DatePeriod
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.plus
+
+private const val MAX_OUTLOOK_MONTHS = 120
+// Existing decimal-money reconciliation allowance, not a new floating-point epsilon.
+private const val PURCHASE_FEE_RECONCILIATION_TOLERANCE = .02
+private val insightCurrencyPattern = Regex("[A-Z]{3}")
+private val outlookStatuses = setOf("active", "submitted")
+private val feeHistoryBondStatuses = setOf("active", "matured", "sold", "submitted")
+private val feeHistoryShareStatuses = setOf("active", "sold")
 
 /** Read-only views over persisted purchases. These are neither cash receipts nor investment recommendations. */
 enum class InsightIssueReason {
@@ -47,95 +58,114 @@ data class BondCashFlowOutlook(
  * at recorded face value, not income. No reinvestment or future purchases.
  */
 fun PortfolioSnapshot.bondCashFlowOutlook(asOf: LocalDate, monthCount: Int = 12): BondCashFlowOutlook {
-    require(monthCount in 1..120)
+    require(monthCount in 1..MAX_OUTLOOK_MONTHS)
     val first = LocalDate(asOf.year, asOf.month, 1)
     val end = first.plus(DatePeriod(months = monthCount))
+    val contributions =
+        purchases.filter { it.text("status") in outlookStatuses }.map { it.outlookContribution(asOf, end) }
+    val flows =
+        contributions
+            .flatMap { it.flows }
+            .sortedWith(compareBy({ it.date }, { it.currency }, { it.purchaseId }, { it.kind.ordinal }))
+    val currencies = contributions.mapNotNull { it.currency }.toSet()
+    return BondCashFlowOutlook(
+        asOf,
+        end,
+        cashFlowMonths(first, monthCount, currencies, flows),
+        contributions.mapNotNull { it.issue },
+    )
+}
+
+/** A record may retain a known principal flow even when its coupon terms produce an issue. */
+private data class PurchaseOutlook(
+    val currency: String? = null,
+    val flows: List<BondCashFlow> = emptyList(),
+    val issue: InsightIssue? = null,
+)
+
+private fun JsonRecord.outlookContribution(asOf: LocalDate, end: LocalDate): PurchaseOutlook {
+    val bought = calendarDate(text("purchaseDate"))
+    val maturity = calendarDate(text("maturityDate"))
+    val face = validAmount("faceValue")
+    val currency = text("currency")
+    if (
+        bought == null ||
+            maturity == null ||
+            face == null ||
+            face <= 0 ||
+            maturity <= bought ||
+            !currency.validCurrency()
+    ) {
+        return PurchaseOutlook(issue = insightIssue(InsightIssueReason.INVALID_RECORD))
+    }
+    if (text("status") != "submitted" && bought > asOf || maturity < asOf) return PurchaseOutlook()
     val flows = mutableListOf<BondCashFlow>()
-    val issues = mutableListOf<InsightIssue>()
-    val currencies = mutableSetOf<String>()
-    for (p in purchases.filter { it.text("status") in setOf("active", "submitted") }) {
-        val bought = calendarDate(p.text("purchaseDate"))
-        val maturity = calendarDate(p.text("maturityDate"))
-        val face = p.validAmount("faceValue")
-        val currency = p.text("currency")
-        fun issue(reason: InsightIssueReason) {
-            issues += InsightIssue(p.text("id"), p.text("bondName"), reason)
-        }
-        if (
-            bought == null ||
-                maturity == null ||
-                face == null ||
-                face <= 0 ||
-                maturity <= bought ||
-                !currency.validCurrency()
-        ) {
-            issue(InsightIssueReason.INVALID_RECORD)
-            continue
-        }
-        if (p.text("status") != "submitted" && bought > asOf || maturity < asOf) continue
-        currencies += currency
-        if (maturity < end)
+    if (maturity < end) {
+        flows +=
+            BondCashFlow(
+                text("id"),
+                text("bondName"),
+                currency,
+                maturity,
+                BondCashFlowKind.PRINCIPAL,
+                roundedMoney(face),
+            )
+    }
+    // Record principal before checking coupons; missing coupon data must not erase known redemption.
+    val terms = terms()
+    if (
+        terms == null ||
+            validAmount("couponRate") == null ||
+            validAmount("withholdingTaxRate") == null ||
+            !has("couponFrequency")
+    ) {
+        return PurchaseOutlook(currency, flows, insightIssue(InsightIssueReason.INCOMPLETE_COUPON_TERMS))
+    }
+    val dates = couponSchedule(terms)
+    if (dates.isEmpty() && terms.couponRate > 0) {
+        return PurchaseOutlook(currency, flows, insightIssue(InsightIssueReason.UNAVAILABLE_SCHEDULE))
+    }
+    val estimated = text("scheduleConfidence") != "confirmed" || terms.confirmedDates.isEmpty()
+    if (terms.couponRate > 0) {
+        for (date in dates.filter { it >= asOf && it < end }) {
             flows +=
                 BondCashFlow(
-                    p.text("id"),
-                    p.text("bondName"),
+                    text("id"),
+                    text("bondName"),
                     currency,
-                    maturity,
-                    BondCashFlowKind.PRINCIPAL,
-                    roundedMoney(face),
+                    date,
+                    BondCashFlowKind.COUPON,
+                    terms.netCouponPayment(),
+                    terms.grossCouponPayment(),
+                    estimated,
                 )
-        // Do not silently interpret a missing rate/tax/frequency as zero or invent an exemption.
-        val terms = p.terms()
-        if (
-            terms == null ||
-                p.validAmount("couponRate") == null ||
-                p.validAmount("withholdingTaxRate") == null ||
-                !p.has("couponFrequency")
-        ) {
-            issue(InsightIssueReason.INCOMPLETE_COUPON_TERMS)
-            continue
         }
-        val dates = couponSchedule(terms)
-        if (dates.isEmpty() && terms.couponRate > 0) {
-            issue(InsightIssueReason.UNAVAILABLE_SCHEDULE)
-            continue
-        }
-        val estimated = p.text("scheduleConfidence") != "confirmed" || terms.confirmedDates.isEmpty()
-        if (terms.couponRate > 0)
-            for (date in dates.filter { it >= asOf && it < end }) {
-                flows +=
-                    BondCashFlow(
-                        p.text("id"),
-                        p.text("bondName"),
-                        currency,
-                        date,
-                        BondCashFlowKind.COUPON,
-                        terms.netCouponPayment(),
-                        terms.grossCouponPayment(),
-                        estimated,
-                    )
-            }
     }
-    val sorted = flows.sortedWith(compareBy({ it.date }, { it.currency }, { it.purchaseId }, { it.kind.ordinal }))
-    val months =
-        (0 until monthCount).flatMap { index ->
-            val month = first.plus(DatePeriod(months = index))
-            currencies.sorted().map { currency ->
-                val rows = sorted.filter {
-                    it.currency == currency && it.date.year == month.year && it.date.month == month.month
-                }
-                BondCashFlowMonth(
-                    month,
-                    currency,
-                    moneyTotal(rows.map { it.grossCoupon }),
-                    moneyTotal(rows.filter { it.kind == BondCashFlowKind.COUPON }.map { it.amount }),
-                    moneyTotal(rows.filter { it.kind == BondCashFlowKind.PRINCIPAL }.map { it.amount }),
-                    rows,
-                )
-            }
-        }
-    return BondCashFlowOutlook(asOf, end, months, issues)
+    return PurchaseOutlook(currency, flows)
 }
+
+private fun cashFlowMonths(
+    first: LocalDate,
+    monthCount: Int,
+    currencies: Set<String>,
+    flows: List<BondCashFlow>,
+): List<BondCashFlowMonth> =
+    (0 until monthCount).flatMap { index ->
+        val month = first.plus(DatePeriod(months = index))
+        currencies.sorted().map { currency ->
+            val rows = flows.filter {
+                it.currency == currency && it.date.year == month.year && it.date.month == month.month
+            }
+            BondCashFlowMonth(
+                month,
+                currency,
+                moneyTotal(rows.map { it.grossCoupon }),
+                moneyTotal(rows.filter { it.kind == BondCashFlowKind.COUPON }.map { it.amount }),
+                moneyTotal(rows.filter { it.kind == BondCashFlowKind.PRINCIPAL }.map { it.amount }),
+                rows,
+            )
+        }
+    }
 
 enum class PurchaseFeeKind {
     BOND,
@@ -175,79 +205,15 @@ fun PortfolioSnapshot.purchaseFeeAnalysis(asOf: LocalDate): PurchaseFeeAnalysis 
     require(recentPurchaseIds == null && recentHoldingIds == null) {
         "Fee analysis requires complete purchase history."
     }
-    val rows = mutableListOf<PurchaseFeeLine>()
-    val issues = mutableListOf<InsightIssue>()
-    fun invalid(p: JsonRecord, name: String) {
-        issues += InsightIssue(p.text("id"), name, InsightIssueReason.INCOMPLETE_COSTS)
-    }
-    for (p in purchases.filter { it.text("status") in setOf("active", "matured", "sold", "submitted") }) {
-        val date = calendarDate(p.text("purchaseDate"))
-        if (date != null && date > asOf && p.text("status") != "submitted") continue
-        val face = p.validAmount("faceValue")
-        val price = p.validAmount("pricePercent")
-        val accrued = p.validAmount("accruedInterestPaid")
-        val fees = p.validAmount("feesPaid")
-        if (
-            date == null ||
-                !p.text("currency").validCurrency() ||
-                face == null ||
-                face <= 0 ||
-                price == null ||
-                price <= 0 ||
-                accrued == null ||
-                fees == null
-        ) {
-            invalid(p, p.text("bondName"))
-            continue
+    val bonds = purchases.filter { it.text("status") in feeHistoryBondStatuses }.map { it.bondPurchaseFee(asOf) }
+    val shares =
+        (holdings.filter { it.text("status") in feeHistoryShareStatuses } + pendingShares()).map {
+            it.equityPurchaseFee(asOf)
         }
-        val estimate = p.validBondSettlementEstimate()
-        val consideration = estimate?.getDouble("cleanConsideration") ?: decimalAmount(listOf(face, price), 100)
-        rows +=
-            PurchaseFeeLine(
-                p.text("id"),
-                p.text("bondName"),
-                p.text("currency"),
-                date,
-                PurchaseFeeKind.BOND,
-                consideration,
-                estimate?.getDouble("accruedInterest") ?: accrued,
-                estimate?.getDouble("fees") ?: fees,
-                estimate?.getDouble("cashCost") ?: p.bondCashCost(),
-            )
-    }
-    for (p in holdings.filter { it.text("status") in setOf("active", "sold") } + pendingShares()) {
-        val date = calendarDate(p.text("tradeDate"))
-        if (date != null && date > asOf) continue
-        val gross = p.validAmount("grossConsideration")
-        val fees = p.validAmount("totalCharges")
-        val payable = p.validAmount("netAmountPayable")
-        if (
-            date == null ||
-                !p.text("currency").validCurrency() ||
-                p.text("id").startsWith("aggregate:") ||
-                gross == null ||
-                gross <= 0 ||
-                fees == null ||
-                payable == null ||
-                kotlin.math.abs(moneyTotal(listOf(gross, fees, -payable))) > .02
-        ) {
-            invalid(p, p.text("securityName").ifBlank { p.text("ticker") })
-            continue
-        }
-        rows +=
-            PurchaseFeeLine(
-                p.text("id"),
-                p.text("securityName").ifBlank { p.text("ticker") },
-                p.text("currency"),
-                date,
-                PurchaseFeeKind.EQUITY,
-                roundedMoney(gross),
-                0.0,
-                roundedMoney(fees),
-                roundedMoney(payable),
-            )
-    }
-    return PurchaseFeeAnalysis(
+    // Preserve bond-before-share issue ordering and the existing per-currency date/ID ordering.
+    val reads = bonds + shares
+    val rows = reads.mapNotNull { it.line }
+    val currencies =
         rows
             .groupBy { it.currency }
             .entries
@@ -257,14 +223,92 @@ fun PortfolioSnapshot.purchaseFeeAnalysis(asOf: LocalDate): PurchaseFeeAnalysis 
                     currency,
                     entries.sortedWith(compareByDescending<PurchaseFeeLine> { it.date }.thenBy { it.purchaseId }),
                 )
-            },
-        issues,
+            }
+    return PurchaseFeeAnalysis(currencies, reads.mapNotNull { it.issue })
+}
+
+/** Both fields are absent only when a future completed purchase is outside the reporting scope. */
+private data class PurchaseFeeRead(val line: PurchaseFeeLine? = null, val issue: InsightIssue? = null)
+
+private fun JsonRecord.bondPurchaseFee(asOf: LocalDate): PurchaseFeeRead {
+    val date = calendarDate(text("purchaseDate"))
+    if (date != null && date > asOf && text("status") != "submitted") return PurchaseFeeRead()
+    val face = validAmount("faceValue")
+    val price = validAmount("pricePercent")
+    val accrued = validAmount("accruedInterestPaid")
+    val fees = validAmount("feesPaid")
+    if (
+        date == null ||
+            !text("currency").validCurrency() ||
+            face == null ||
+            face <= 0 ||
+            price == null ||
+            price <= 0 ||
+            accrued == null ||
+            fees == null
+    ) {
+        return PurchaseFeeRead(issue = insightIssue(InsightIssueReason.INCOMPLETE_COSTS))
+    }
+    val estimate = validBondSettlementEstimate()
+    val consideration = estimate?.getDouble("cleanConsideration") ?: decimalAmount(listOf(face, price), 100)
+    return PurchaseFeeRead(
+        line =
+            PurchaseFeeLine(
+                text("id"),
+                text("bondName"),
+                text("currency"),
+                date,
+                PurchaseFeeKind.BOND,
+                consideration,
+                estimate?.getDouble("accruedInterest") ?: accrued,
+                estimate?.getDouble("fees") ?: fees,
+                estimate?.getDouble("cashCost") ?: bondCashCost(),
+            ),
     )
 }
 
-private fun String.validCurrency() = matches(Regex("[A-Z]{3}"))
+private fun JsonRecord.equityPurchaseFee(asOf: LocalDate): PurchaseFeeRead {
+    val date = calendarDate(text("tradeDate"))
+    if (date != null && date > asOf) return PurchaseFeeRead()
+    val gross = validAmount("grossConsideration")
+    val fees = validAmount("totalCharges")
+    val payable = validAmount("netAmountPayable")
+    if (
+        date == null ||
+            !text("currency").validCurrency() ||
+            text("id").startsWith("aggregate:") ||
+            gross == null ||
+            gross <= 0 ||
+            fees == null ||
+            payable == null ||
+            abs(moneyTotal(listOf(gross, fees, -payable))) > PURCHASE_FEE_RECONCILIATION_TOLERANCE
+    ) {
+        return PurchaseFeeRead(issue = insightIssue(InsightIssueReason.INCOMPLETE_COSTS, equityFeeName()))
+    }
+    return PurchaseFeeRead(
+        line =
+            PurchaseFeeLine(
+                text("id"),
+                equityFeeName(),
+                text("currency"),
+                date,
+                PurchaseFeeKind.EQUITY,
+                roundedMoney(gross),
+                0.0,
+                roundedMoney(fees),
+                roundedMoney(payable),
+            ),
+    )
+}
+
+private fun JsonRecord.insightIssue(reason: InsightIssueReason, name: String = text("bondName")): InsightIssue =
+    InsightIssue(text("id"), name, reason)
+
+private fun JsonRecord.equityFeeName(): String = text("securityName").ifBlank { text("ticker") }
+
+private fun String.validCurrency(): Boolean = insightCurrencyPattern.matches(this)
 
 private fun JsonRecord.validAmount(key: String): Double? =
     optDouble(key).takeIf { has(key) && !isNull(key) && it.isFinite() && it >= 0 }
 
-private fun moneyTotal(values: List<Double>) = decimalAmount(emptyList(), addends = values)
+private fun moneyTotal(values: List<Double>): Double = decimalAmount(emptyList(), addends = values)

@@ -2,6 +2,12 @@ package dev.orestegabo.portfolio.investments
 
 import kotlinx.datetime.LocalDate
 
+private const val MAX_LEDGER_NOTE_LENGTH = 500
+private const val MAX_LEDGER_AMOUNT = 1e15
+private const val MAX_SALE_PRICE = 1e12
+private val ledgerCurrencyPattern = Regex("[A-Z]{3}")
+private val ledgerKinds = setOf("deposit", "withdrawal", "dividend", "sale")
+
 /** Original purchases stay immutable; balances are derived from a small ledger of actual events. */
 fun shareBalances(holdings: List<JsonRecord>, entries: List<JsonRecord>): List<JsonRecord> {
     if (holdings.isEmpty()) return emptyList()
@@ -23,14 +29,7 @@ fun shareBalances(holdings: List<JsonRecord>, entries: List<JsonRecord>): List<J
             .put("soldShares", sold)
             .put(
                 "remainingCost",
-                if (original > 0)
-                    decimalAmount(
-                        emptyList(),
-                        addends =
-                            listOf(lot.optDouble("netAmountPayable", 0.0)) +
-                                sales.map { -it.optDouble("allocatedCost", 0.0) },
-                    )
-                else 0.0,
+                if (original > 0) remainingShareCost(lot.optDouble("netAmountPayable", 0.0), sales) else 0.0,
             )
     }
 }
@@ -42,81 +41,109 @@ fun validateLedgerEntry(
     today: LocalDate,
 ): JsonRecord {
     val kind = raw.text("kind")
-    require(kind in listOf("deposit", "withdrawal", "dividend", "sale")) { "Choose a transaction type." }
+    require(kind in ledgerKinds) { "Choose a transaction type." }
     val date = requireNotNull(calendarDate(raw.text("date"))) { "Enter a valid transaction date." }
     require(date <= today) { "Transactions cannot be dated in the future." }
     val currency = raw.text("currency")
-    require(currency.matches(Regex("[A-Z]{3}"))) { "Choose a three-letter currency." }
+    require(ledgerCurrencyPattern.matches(currency)) { "Choose a three-letter currency." }
     val result = JsonRecord().put("kind", kind).put("date", date.toString()).put("currency", currency)
     val note = raw.text("note").trim()
-    require(note.length <= 500) { "Keep the note under 500 characters." }
+    require(note.length <= MAX_LEDGER_NOTE_LENGTH) { "Keep the note under 500 characters." }
     result.put("note", note)
-    if (kind in listOf("sale", "dividend")) {
-        val lot =
-            holdings.singleOrNull { it.text("id") == raw.text("holdingId") } ?: error("Choose a saved share purchase.")
-        require(lot.text("currency") == currency && date.toString() >= lot.text("tradeDate")) {
-            "Use the purchase currency and a date on or after purchase."
-        }
+
+    // Keep common admission before purchase/sale checks: callers display the first failure.
+    if (kind == "sale" || kind == "dividend") {
+        val lot = ledgerHolding(raw.text("holdingId"), holdings, currency, date)
         result.put("holdingId", lot.text("id")).put("ticker", lot.text("ticker"))
         if (kind == "sale") {
-            require(lot.text("status") == "active") { "Only an active share purchase can be sold." }
-            val available =
-                lot.optDouble("shares") -
-                    prior
-                        .filter { it.text("kind") == "sale" && it.text("holdingId") == lot.text("id") }
-                        .sumOf { it.optDouble("shares", 0.0) }
-            val quantity = raw.getDouble("shares")
-            val price = raw.getDouble("price")
-            val fees = raw.optDouble("fees", 0.0)
-            val tax = raw.optDouble("tax", 0.0)
-            require(
-                quantity > 0 &&
-                    quantity % 1.0 == 0.0 &&
-                    quantity <= available &&
-                    price > 0 &&
-                    price <= 1e12 &&
-                    fees.isFinite() &&
-                    fees >= 0 &&
-                    tax.isFinite() &&
-                    tax >= 0,
-            ) {
-                "Check the quantity, price and charges. You cannot sell more shares than remain."
-            }
-            val gross = decimalAmount(listOf(quantity, price))
-            require(gross <= 1e15 && saleChargesWithinProceeds(fees, tax, gross)) {
-                "Sale charges cannot exceed proceeds."
-            }
-            val remainingCost =
-                decimalAmount(
-                    emptyList(),
-                    addends =
-                        listOf(lot.optDouble("netAmountPayable")) +
-                            prior
-                                .filter { it.text("kind") == "sale" && it.text("holdingId") == lot.text("id") }
-                                .map { -it.optDouble("allocatedCost", 0.0) },
-                )
-            val allocated =
-                if (quantity == available) remainingCost
-                else
-                    proportionalCost(lot.optDouble("netAmountPayable"), quantity, lot.optDouble("shares"))
-                        .coerceAtMost(remainingCost)
-
-            val net = decimalAmount(emptyList(), addends = listOf(gross, -fees, -tax))
-            result
-                .put("shares", quantity)
-                .put("price", price)
-                .put("fees", fees)
-                .put("tax", tax)
-                .put("amount", net)
-                .put("allocatedCost", allocated)
-                .put("realizedGain", decimalAmount(emptyList(), addends = listOf(net, -allocated)))
-            return result
+            return result.appendShareSale(raw, lot, prior)
         }
     }
     val amount = raw.getDouble("amount")
-    require(amount > 0 && amount <= 1e15) { "Enter a positive amount." }
+    require(amount > 0 && amount <= MAX_LEDGER_AMOUNT) { "Enter a positive amount." }
     return result.put("amount", amount)
 }
+
+private fun ledgerHolding(
+    holdingId: String,
+    holdings: List<JsonRecord>,
+    currency: String,
+    date: LocalDate,
+): JsonRecord {
+    val lot = holdings.singleOrNull { it.text("id") == holdingId } ?: error("Choose a saved share purchase.")
+    require(lot.text("currency") == currency && date.toString() >= lot.text("tradeDate")) {
+        "Use the purchase currency and a date on or after purchase."
+    }
+    return lot
+}
+
+private data class ShareSaleTerms(
+    val quantity: Double,
+    val price: Double,
+    val fees: Double,
+    val tax: Double,
+)
+
+private fun validatedSaleTerms(raw: JsonRecord, available: Double): ShareSaleTerms {
+    val quantity = raw.getDouble("shares")
+    val price = raw.getDouble("price")
+    val fees = raw.optDouble("fees", 0.0)
+    val tax = raw.optDouble("tax", 0.0)
+    require(
+        quantity > 0 &&
+            quantity % 1.0 == 0.0 &&
+            quantity <= available &&
+            price > 0 &&
+            price <= MAX_SALE_PRICE &&
+            fees.isFinite() &&
+            fees >= 0 &&
+            tax.isFinite() &&
+            tax >= 0,
+    ) {
+        "Check the quantity, price and charges. You cannot sell more shares than remain."
+    }
+    return ShareSaleTerms(quantity, price, fees, tax)
+}
+
+private fun JsonRecord.appendShareSale(
+    raw: JsonRecord,
+    lot: JsonRecord,
+    prior: List<JsonRecord>,
+): JsonRecord {
+    require(lot.text("status") == "active") { "Only an active share purchase can be sold." }
+    val holdingId = lot.text("id")
+    val priorSales = prior.filter { it.text("kind") == "sale" && it.text("holdingId") == holdingId }
+    val available = lot.optDouble("shares") - priorSales.sumOf { it.optDouble("shares", 0.0) }
+    val terms = validatedSaleTerms(raw, available)
+    val gross = decimalAmount(listOf(terms.quantity, terms.price))
+    require(gross <= MAX_LEDGER_AMOUNT && saleChargesWithinProceeds(terms.fees, terms.tax, gross)) {
+        "Sale charges cannot exceed proceeds."
+    }
+    // Unlike the balance read model's zero fallback, a missing sale cost must still fail admission.
+    val remainingCost = remainingShareCost(lot.optDouble("netAmountPayable"), priorSales)
+    // The final sale consumes the remaining cost, including earlier partial-sale rounding.
+    val allocated =
+        if (terms.quantity == available) {
+            remainingCost
+        } else {
+            proportionalCost(lot.optDouble("netAmountPayable"), terms.quantity, lot.optDouble("shares"))
+                .coerceAtMost(remainingCost)
+        }
+    val net = decimalAmount(emptyList(), addends = listOf(gross, -terms.fees, -terms.tax))
+    return put("shares", terms.quantity)
+        .put("price", terms.price)
+        .put("fees", terms.fees)
+        .put("tax", terms.tax)
+        .put("amount", net)
+        .put("allocatedCost", allocated)
+        .put("realizedGain", decimalAmount(emptyList(), addends = listOf(net, -allocated)))
+}
+
+private fun remainingShareCost(originalCost: Double, sales: List<JsonRecord>): Double =
+    decimalAmount(
+        emptyList(),
+        addends = listOf(originalCost) + sales.map { -it.optDouble("allocatedCost", 0.0) },
+    )
 
 data class RecordedCash(val currency: String, val balance: Double, val dividends: Double, val realizedGain: Double)
 
@@ -127,34 +154,57 @@ fun recordedCash(
     today: LocalDate,
 ): List<RecordedCash> {
     val through = today.toString()
-    val events = entries.filter { it.text("date") <= through }
-    val bonds = portfolio.purchases.filter { it.text("status") != "submitted" && it.text("purchaseDate") <= through }
-    val shares = portfolio.holdings.filter { it.text("tradeDate") <= through }
-    val confirmed = receipts.filter {
-        it.optBoolean("received") && it.text("method") == "manual" && it.text("dueDate") <= through
-    }
-    return (events.map { it.text("currency") } + (bonds + shares + confirmed).map { it.text("currency") })
-        .filter { it.isNotBlank() }
-        .distinct()
-        .sorted()
-        .map { currency ->
-            val e = events.filter { it.text("currency") == currency }
-            val incoming = e.map { it.optDouble("amount", 0.0) * if (it.text("kind") == "withdrawal") -1 else 1 }
-            val spent =
-                bonds.filter { it.text("currency") == currency }.map { -it.bondCashCost() } +
-                    shares.filter { it.text("currency") == currency }.map { -it.optDouble("netAmountPayable", 0.0) }
-            val coupons = confirmed.filter { it.text("currency") == currency }.map { it.optDouble("amount", 0.0) }
-            RecordedCash(
-                currency,
-                decimalAmount(emptyList(), addends = incoming + spent + coupons),
-                decimalAmount(
-                    emptyList(),
-                    addends = e.filter { it.text("kind") == "dividend" }.map { it.optDouble("amount", 0.0) },
-                ),
-                decimalAmount(
-                    emptyList(),
-                    addends = e.filter { it.text("kind") == "sale" }.map { it.optDouble("realizedGain", 0.0) },
-                ),
-            )
+    val sources =
+        RecordedCashSources(
+            events = entries.filter { it.text("date") <= through },
+            bonds =
+                portfolio.purchases.filter { it.text("status") != "submitted" && it.text("purchaseDate") <= through },
+            shares = portfolio.holdings.filter { it.text("tradeDate") <= through },
+            // A scheduled or automatic coupon is not a manually confirmed cash receipt.
+            confirmedCoupons =
+                receipts.filter {
+                    it.optBoolean("received") && it.text("method") == "manual" && it.text("dueDate") <= through
+                },
+        )
+    return sources.currencies().map { currency -> sources.summary(currency) }
+}
+
+private data class RecordedCashSources(
+    val events: List<JsonRecord>,
+    val bonds: List<JsonRecord>,
+    val shares: List<JsonRecord>,
+    val confirmedCoupons: List<JsonRecord>,
+) {
+    fun currencies(): List<String> =
+        (events.map { it.text("currency") } + (bonds + shares + confirmedCoupons).map { it.text("currency") })
+            .filter { it.isNotBlank() }
+            .distinct()
+            .sorted()
+
+    fun summary(currency: String): RecordedCash {
+        val currencyEvents = events.filter { it.text("currency") == currency }
+        val incoming = currencyEvents.map {
+            it.optDouble("amount", 0.0) * if (it.text("kind") == "withdrawal") -1 else 1
         }
+        val spent =
+            bonds.filter { it.text("currency") == currency }.map { -it.bondCashCost() } +
+                shares.filter { it.text("currency") == currency }.map { -it.optDouble("netAmountPayable", 0.0) }
+        val coupons = confirmedCoupons.filter { it.text("currency") == currency }.map { it.optDouble("amount", 0.0) }
+        return RecordedCash(
+            currency = currency,
+            balance = decimalAmount(emptyList(), addends = incoming + spent + coupons),
+            dividends =
+                decimalAmount(
+                    emptyList(),
+                    addends =
+                        currencyEvents.filter { it.text("kind") == "dividend" }.map { it.optDouble("amount", 0.0) },
+                ),
+            realizedGain =
+                decimalAmount(
+                    emptyList(),
+                    addends =
+                        currencyEvents.filter { it.text("kind") == "sale" }.map { it.optDouble("realizedGain", 0.0) },
+                ),
+        )
+    }
 }
