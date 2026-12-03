@@ -13,6 +13,11 @@
       "method": "searchAndNestedPagesPreservePrivacyEditorsAndBackNavigationInBothThemes"
     },
     {
+      "flow": "synthetic secure-signin password draft survives a theme recomposition, is cleared on completion and cancellation, and cancelled logout preserves the signed-in account without submitting requests",
+      "class": "SettingsDialogLifecycleTest",
+      "method": "secureSignInDraftSurvivesRecompositionCancelClearsItAndLogoutCanBeCancelled"
+    },
+    {
       "flow": "monthly/yearly goal editor, remembered amounts, cancel, server acknowledgement, compact annual dashboard contribution progress, exact editor amounts and carousel access in both themes",
       "class": "InvestmentGoalPeriodUiTest",
       "method": "yearlyAndMonthlyChoicesRememberAmountsAndUpdateTheDashboardWithoutChangingHoldings"
