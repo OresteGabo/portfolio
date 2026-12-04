@@ -120,4 +120,27 @@ class BondReminderNotificationTest {
         assertEquals("", unknown.remaining)
         assertEquals("", unknown.deadline)
     }
+
+    @Test
+    fun stageDecodingPreservesReminderProgressAndUnknownStageFallback() {
+        val expected =
+            mapOf(
+                "form" to ("Form available" to 0),
+                "open" to ("Subscriptions open" to 500),
+                "closing" to ("Closing soon" to 900),
+                "closed" to ("Subscriptions closed" to 1000),
+                "OPEN" to ("Form available" to 0),
+                "open " to ("Form available" to 0),
+                "future-stage" to ("Form available" to 0),
+            )
+        for ((stage, display) in expected) {
+            val source = mapOf("stage" to stage, "dueDate" to "2027-03-19")
+            val result = BondReminderPresentation.from(source, java.util.Locale.ENGLISH)
+            assertEquals(stage, source["stage"])
+            assertEquals(display.first, result.status)
+            assertEquals(display.second, result.progress)
+            assertEquals(if (stage == "closed") "Completed" else "Fri 19 Mar", result.remaining)
+        }
+        assertEquals("Form available", BondReminderPresentation.from(emptyMap(), java.util.Locale.ENGLISH).status)
+    }
 }

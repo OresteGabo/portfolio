@@ -14,6 +14,7 @@ import androidx.core.content.edit
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 import dev.orestegabo.portfolio.investments.NativePushBridge
+import dev.orestegabo.portfolio.investments.NotificationKind
 
 class PriceMessagingService : FirebaseMessagingService() {
     override fun onNewToken(token: String) {
@@ -28,7 +29,7 @@ class PriceMessagingService : FirebaseMessagingService() {
         )
             return
         Handler(Looper.getMainLooper()).post { NativePushBridge.priceUpdate() }
-        if (message.data["kind"] == "subscriptions") {
+        if (NotificationKind.fromWireOrNull(message.data["kind"]) == NotificationKind.SUBSCRIPTIONS) {
             NextWidgetStore.onPush(this, message.data)
             BondReminderNotifications.receive(this, message.data)
             return

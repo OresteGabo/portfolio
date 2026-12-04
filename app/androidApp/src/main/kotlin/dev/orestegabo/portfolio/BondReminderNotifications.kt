@@ -6,6 +6,7 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.edit
+import dev.orestegabo.portfolio.investments.SubscriptionStage
 
 /** A server-authorized month subscription; no background polling or permanent service. */
 internal object BondReminderNotifications {
@@ -28,7 +29,7 @@ internal object BondReminderNotifications {
     fun receive(context: Context, data: Map<String, String>) {
         val issue = data["calendarId"].orEmpty()
         val month = data["month"].orEmpty()
-        val stage = data["stage"].orEmpty()
+        val stage = SubscriptionStage.fromWireOrNull(data["stage"])
         if (!issue.matches(Regex("[A-Za-z0-9_-]{1,120}")) || !month.matches(Regex("[0-9]{4}-(0[1-9]|1[0-2])"))) return
         val prefs = context.getSharedPreferences("portfolio.push", Context.MODE_PRIVATE)
         // The server owns month opt-in; this device’s cached choices may predate a change on another phone.
@@ -42,9 +43,11 @@ internal object BondReminderNotifications {
                 )
         val now = System.currentTimeMillis()
         val end = data["endsAt"]?.toLongOrNull()?.times(1000) ?: return
-        if (stage != "closed" && end <= now) return
-        val live = stage in listOf("open", "closing") && !prefs.getBoolean("bond.dismissed.$issue", false)
-        if (stage == "closed") {
+        if (stage != SubscriptionStage.CLOSED && end <= now) return
+        val live =
+            stage in listOf(SubscriptionStage.OPEN, SubscriptionStage.CLOSING) &&
+                !prefs.getBoolean("bond.dismissed.$issue", false)
+        if (stage == SubscriptionStage.CLOSED) {
             manager.cancel(liveId(issue))
             prefs.edit { remove("bond.card.$issue") }
         }

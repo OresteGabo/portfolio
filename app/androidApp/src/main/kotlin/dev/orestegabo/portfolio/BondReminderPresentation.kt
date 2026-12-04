@@ -7,6 +7,7 @@ import android.os.Build
 import android.widget.RemoteViews
 import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationCompat
+import dev.orestegabo.portfolio.investments.SubscriptionStage
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -22,18 +23,18 @@ internal data class BondReminderPresentation(
     companion object {
         fun from(data: Map<String, String>, locale: Locale): BondReminderPresentation {
             val fr = locale.language == "fr"
-            val stage = data["stage"]
+            val stage = SubscriptionStage.fromWireOrNull(data["stage"])
             val status =
                 when (stage) {
-                    "open" -> if (fr) "Souscription ouverte" else "Subscriptions open"
-                    "closing" -> if (fr) "Clôture imminente" else "Closing soon"
-                    "closed" -> if (fr) "Souscription clôturée" else "Subscriptions closed"
+                    SubscriptionStage.OPEN -> if (fr) "Souscription ouverte" else "Subscriptions open"
+                    SubscriptionStage.CLOSING -> if (fr) "Clôture imminente" else "Closing soon"
+                    SubscriptionStage.CLOSED -> if (fr) "Souscription clôturée" else "Subscriptions closed"
                     else -> if (fr) "Formulaire disponible" else "Form available"
                 }
             val date = runCatching { LocalDate.parse(data["dueDate"]) }.getOrNull()
             // A fixed date remains truthful across midnight without a background refresh service.
             val remaining =
-                if (stage == "closed") {
+                if (stage == SubscriptionStage.CLOSED) {
                     if (fr) "Terminée" else "Completed"
                 } else date?.format(DateTimeFormatter.ofPattern("EEE d MMM", locale)).orEmpty()
             val deadline =
@@ -48,9 +49,9 @@ internal data class BondReminderPresentation(
                 remaining,
                 deadline,
                 when (stage) {
-                    "open" -> 500
-                    "closing" -> 900
-                    "closed" -> 1000
+                    SubscriptionStage.OPEN -> 500
+                    SubscriptionStage.CLOSING -> 900
+                    SubscriptionStage.CLOSED -> 1000
                     else -> 0
                 },
                 fr,

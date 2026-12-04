@@ -13,17 +13,19 @@ internal enum class NotificationDestination(val label: String) {
 /** Older stored events use action=settings; kind still identifies their specific destination. */
 internal fun notificationDestination(item: JsonRecord): NotificationDestination? {
     fun validId(key: String) = item.text(key).matches(Regex("[A-Za-z0-9_-]{1,120}"))
-    return when (item.text("kind")) {
-        "security" -> if (validId("id")) NotificationDestination.SECURITY else null
-        "targets" -> NotificationDestination.TARGET
-        "reports" -> NotificationDestination.REPORT
-        "pending" -> if (validId("purchaseId")) NotificationDestination.PURCHASE else null
-        "documents" ->
+    return when (NotificationKind.fromWireOrNull(item.text("kind"))) {
+        NotificationKind.SECURITY -> if (validId("id")) NotificationDestination.SECURITY else null
+        NotificationKind.TARGETS -> NotificationDestination.TARGET
+        NotificationKind.REPORTS -> NotificationDestination.REPORT
+        NotificationKind.PENDING -> if (validId("purchaseId")) NotificationDestination.PURCHASE else null
+        NotificationKind.DOCUMENTS ->
             if (item.text("stage") == "issuance" && validId("documentId")) NotificationDestination.ISSUANCE
             else if (validId("statementId")) NotificationDestination.DOCUMENT else null
-        "coupons",
-        "maturities",
-        "subscriptions" -> if (calendarDate(item.text("dueDate")) != null) NotificationDestination.CALENDAR else null
-        else -> null
+        NotificationKind.COUPONS,
+        NotificationKind.MATURITIES,
+        NotificationKind.SUBSCRIPTIONS ->
+            if (calendarDate(item.text("dueDate")) != null) NotificationDestination.CALENDAR else null
+        NotificationKind.PRICES,
+        null -> null
     }
 }

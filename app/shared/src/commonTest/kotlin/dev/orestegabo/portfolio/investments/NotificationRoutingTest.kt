@@ -54,4 +54,19 @@ class NotificationRoutingTest {
         assertNull(notificationDestination(event("coupons").put("dueDate", "2027-02-30")))
         assertNull(notificationDestination(event("security").put("id", "")))
     }
+
+    @Test
+    fun subscriptionStageDecodingDoesNotChangeDateRoutingOrNormalizeWireValues() {
+        for (stage in listOf("form", "open", "closing", "closed", "future-stage", "OPEN", "")) {
+            assertEquals(
+                NotificationDestination.CALENDAR,
+                notificationDestination(event("subscriptions").put("stage", stage).put("dueDate", "2027-03-19")),
+                stage,
+            )
+        }
+        for (kind in listOf("Subscriptions", "SUBSCRIPTIONS", " subscriptions", "subscriptions ")) {
+            assertNull(notificationDestination(event(kind).put("dueDate", "2027-03-19")), kind)
+        }
+        assertNull(notificationDestination(event("documents").put("stage", "ISSUANCE").put("documentId", "report-123")))
+    }
 }

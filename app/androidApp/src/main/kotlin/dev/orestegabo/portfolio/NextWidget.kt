@@ -13,6 +13,7 @@ import android.widget.RemoteViews
 import android.widget.Toast
 import androidx.core.content.edit
 import dev.orestegabo.portfolio.investments.HomeWidgetBridge
+import dev.orestegabo.portfolio.investments.SubscriptionStage
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -45,7 +46,7 @@ internal object NextWidgetStore {
 
     fun onPush(context: Context, data: Map<String, String>) {
         // Only a known, cached public issue may be updated. Synthetic/unknown pushes add no widget data.
-        if (data["stage"] != "form") {
+        if (SubscriptionStage.fromWireOrNull(data["stage"]) != SubscriptionStage.FORM) {
             updateAll(context)
             return
         }

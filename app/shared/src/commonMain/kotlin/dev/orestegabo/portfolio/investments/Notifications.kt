@@ -215,7 +215,10 @@ fun NotificationsScreen(model: PortfolioModel, openPortfolio: () -> Unit, openNo
                 )
             }
             items(notifications, key = { it.text("id") }) { item ->
-                if (item.text("kind").isNotBlank() && item.text("kind") != "prices") {
+                if (
+                    item.text("kind").isNotBlank() &&
+                        NotificationKind.fromWireOrNull(item.text("kind")) != NotificationKind.PRICES
+                ) {
                     GeneralNotificationCard(model, item, openNotification)
                 } else PriceNotificationCard(item) { model.readNotification(item.text("id")) }
             }
@@ -244,9 +247,9 @@ internal fun JsonRecord.withDeviceIdentity(): JsonRecord = apply {
 
 @Composable
 private fun GeneralNotificationCard(model: PortfolioModel, item: JsonRecord, open: (JsonRecord) -> Unit) {
-    val kind = item.text("kind")
+    val kind = NotificationKind.fromWireOrNull(item.text("kind"))
     val received =
-        if (kind == "coupons")
+        if (kind == NotificationKind.COUPONS)
             model.couponReceipt(item.text("purchaseId"), item.text("dueDate"))?.optBoolean("received")
                 ?: item.optBoolean("received")
         else false
@@ -255,38 +258,39 @@ private fun GeneralNotificationCard(model: PortfolioModel, item: JsonRecord, ope
             ?: item.text("receiptMethod")) == "automatic"
     val title =
         when (kind) {
-            "coupons" ->
+            NotificationKind.COUPONS ->
                 if (received && automatic) "Coupon marked automatically"
                 else if (received) "Coupon received"
                 else if (item.text("stage") == "soon") "Upcoming coupon" else "Coupon due"
-            "maturities" -> "Bond maturity"
-            "subscriptions" ->
-                when (item.text("stage")) {
-                    "form" -> "Application form available"
-                    "closing" -> "Subscriptions closing"
-                    "closed" -> "Subscriptions closed"
+            NotificationKind.MATURITIES -> "Bond maturity"
+            NotificationKind.SUBSCRIPTIONS ->
+                when (SubscriptionStage.fromWireOrNull(item.text("stage"))) {
+                    SubscriptionStage.FORM -> "Application form available"
+                    SubscriptionStage.CLOSING -> "Subscriptions closing"
+                    SubscriptionStage.CLOSED -> "Subscriptions closed"
                     else -> "Subscriptions open"
                 }
-            "pending" ->
+            NotificationKind.PENDING ->
                 if (item.text("stage") == "issuance") "Bond terms are now available"
                 else "Purchase awaiting confirmation"
-            "documents" ->
+            NotificationKind.DOCUMENTS ->
                 if (item.text("stage") == "issuance") "Issuance results linked" else "Missing purchase document"
-            "targets" -> if (item.text("goalPeriod") == "yearly") "Yearly goal reached" else "Monthly target reached"
-            "reports" -> "Portfolio report saved."
-            "security" -> "New device signed in"
+            NotificationKind.TARGETS ->
+                if (item.text("goalPeriod") == "yearly") "Yearly goal reached" else "Monthly target reached"
+            NotificationKind.REPORTS -> "Portfolio report saved."
+            NotificationKind.SECURITY -> "New device signed in"
             else -> "Notifications"
         }
     val icon =
         when (kind) {
-            "coupons" -> Icons.Outlined.Payments
-            "maturities" -> Icons.Outlined.AccountBalance
-            "subscriptions" -> Icons.Outlined.CalendarMonth
-            "pending" -> Icons.Outlined.HourglassEmpty
-            "documents",
-            "reports" -> Icons.Outlined.Description
-            "targets" -> Icons.Outlined.Flag
-            "security" -> Icons.Outlined.Security
+            NotificationKind.COUPONS -> Icons.Outlined.Payments
+            NotificationKind.MATURITIES -> Icons.Outlined.AccountBalance
+            NotificationKind.SUBSCRIPTIONS -> Icons.Outlined.CalendarMonth
+            NotificationKind.PENDING -> Icons.Outlined.HourglassEmpty
+            NotificationKind.DOCUMENTS,
+            NotificationKind.REPORTS -> Icons.Outlined.Description
+            NotificationKind.TARGETS -> Icons.Outlined.Flag
+            NotificationKind.SECURITY -> Icons.Outlined.Security
             else -> Icons.Outlined.Notifications
         }
     Card(
@@ -321,12 +325,12 @@ private fun GeneralNotificationCard(model: PortfolioModel, item: JsonRecord, ope
                     money(item.optDouble("amount"), item.text("currency").ifBlank { "RWF" }),
                     style = MaterialTheme.typography.titleMedium,
                 )
-            if (kind == "targets") {
+            if (kind == NotificationKind.TARGETS) {
                 AppText(item.text("month"), style = MaterialTheme.typography.bodySmall)
                 if (item.optDouble("pending", 0.0) > 0)
                     AppText("Includes pending investments.", style = MaterialTheme.typography.bodySmall)
             }
-            if (kind == "security") {
+            if (kind == NotificationKind.SECURITY) {
                 AppText(securityDeviceTitle(item), style = MaterialTheme.typography.bodyMedium)
                 securityDeviceSoftware(item)
                     .takeIf { it.isNotBlank() }
@@ -337,7 +341,7 @@ private fun GeneralNotificationCard(model: PortfolioModel, item: JsonRecord, ope
                     ?.let { AppText(displayTimestamp(it), style = MaterialTheme.typography.bodySmall) }
             }
             if (item.optBoolean("resolved")) AppText("Resolved", style = MaterialTheme.typography.labelMedium)
-            else if (kind == "coupons" && item.text("dueDate") <= model.notificationDate.toString()) {
+            else if (kind == NotificationKind.COUPONS && item.text("dueDate") <= model.notificationDate.toString()) {
                 if (received) {
                     AppText(
                         if (automatic) "Marked automatically" else "Confirmed by you",
