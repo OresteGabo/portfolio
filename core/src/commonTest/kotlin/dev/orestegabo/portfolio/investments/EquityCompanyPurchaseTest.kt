@@ -93,6 +93,17 @@ class EquityCompanyPurchaseTest {
     }
 
     @Test
+    fun knownIsinRemainsAuthoritativeWhenThePrintedCompanyNameVaries() {
+        for (company in companies) {
+            val printedName = "BROKER DISPLAY NAME FOR ${company.ticker}"
+            val fields = completeFields(contract(company).replace(company.printedName, printedName))
+            assertEquals(company.ticker, fields.text("ticker"))
+            assertEquals(company.isin, fields.text("isin"))
+            assertEquals(printedName, fields.text("securityName"))
+        }
+    }
+
+    @Test
     fun unknownMalformedAndFormerCrystalTelecomCodesCannotGuessACompanyFromItsName() {
         val mtn = companies.single { it.ticker == "MTNR" }
         for (isin in listOf("RWTESTUNKNOWN", "RW000A14UYP4", "RW000A3CNNB4?", "RW000A3CNNB4-extra")) {

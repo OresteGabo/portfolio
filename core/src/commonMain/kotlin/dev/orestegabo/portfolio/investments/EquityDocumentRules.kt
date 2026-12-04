@@ -62,23 +62,50 @@ private val equityDatePattern =
 private val brokerHeaderPattern = pattern("""\bBK\s+CAPITAL\b""")
 private val purchaseContractHeaderPattern = pattern("""EQUITY\s+PURCHASE\s+CONTRACT\s+NOTE\s*:""")
 private val saleContractHeaderPattern = pattern("""EQUITY\s+SALE\s+CONTRACT""")
-private val contractNotePattern = pattern("""EQUITY\s+PURCHASE\s+CONTRACT\s+NOTE\s*:[ \t]*(\S+)""")
+// Text extraction may put neighboring PDF columns on one line. Only a known label ends a value;
+// arbitrary words after a number or ISIN must remain visible to its validator.
+private val adjacentEquityFieldLabels =
+    listOf(
+            """Security\s+Name""",
+            """Trade\s+Date""",
+            """Settlement\s+Date""",
+            """ISIN\s+Code""",
+            """No\.?\s+of\s+Shares""",
+            """Exchange""",
+            """Price""",
+            """CDS\s+Account\s+No\.""",
+            """CDS\s+Ref\.\s+No\.""",
+            """Trade\s+Report\s+ID""",
+            """(?:Settlement\s+)?Currency""",
+        )
+        .joinToString("|")
+
+private val equityFieldEnd = """(?=[ \t]+(?:$adjacentEquityFieldLabels)[ \t]*:|\n|$)"""
+
+private fun equityScalarFieldPattern(label: String): Regex = pattern("""$label\s*:([^\n]*?)$equityFieldEnd""")
+
+private val contractNotePattern = equityScalarFieldPattern("""EQUITY\s+PURCHASE\s+CONTRACT\s+NOTE""")
 private val securityNamePattern = pattern("""Security\s+Name\s*:\s*([^\n]+?)(?=\s+(?:Trade|Settlement|ISIN)\s|\n|$)""")
-private val isinFieldPattern = pattern("""ISIN\s+Code\s*:[ \t]*(\S+)""")
+private val isinFieldPattern = equityScalarFieldPattern("""ISIN\s+Code""")
 private val tradeDateFieldPattern = pattern("""Trade\s+Date\s*:\s*([^\n]+)""")
 private val settlementDateFieldPattern = pattern("""Settlement\s+Date\s*:\s*([^\n]+)""")
-private val sharesFieldPattern = pattern("""No\.?(?:\s+of)\s+Shares\s*:[ \t]*(\S+)""")
-private val sharePriceFieldPattern = pattern("""\bPrice\s*:[ \t]*(\S+)""")
-private val cdsAccountPattern = pattern("""CDS\s+Account\s+No\.\s*:\s*([A-Z0-9]+)""")
-private val cdsReferencePattern = pattern("""CDS\s+Ref\.\s+No\.\s*:\s*([A-Z0-9]+)""")
-private val tradeReportPattern = pattern("""Trade\s+Report\s+ID\s*:\s*(\d+)""")
-// Match the complete supported currency token, never a prefix such as RWFX.
-private val currencyNoticePattern = pattern("""All\s+figures\s+are\s+in\s+RWF\b""")
-private val exchangeNoticePattern = pattern("""Exchange\s*:\s*RSE\b""")
+private val sharesFieldPattern = equityScalarFieldPattern("""No\.?\s+of\s+Shares""")
+private val sharePriceFieldPattern = equityScalarFieldPattern("""\bPrice""")
+private val cdsAccountPattern = equityScalarFieldPattern("""CDS\s+Account\s+No\.""")
+private val cdsReferencePattern = equityScalarFieldPattern("""CDS\s+Ref\.\s+No\.""")
+private val tradeReportPattern = equityScalarFieldPattern("""Trade\s+Report\s+ID""")
+private val currencyNoticePattern = pattern("""All\s+figures\s+are\s+in\s+([^\n]*?)$equityFieldEnd""")
+private val currencyFieldPattern = equityScalarFieldPattern("""\b(?:Settlement\s+)?Currency""")
+private val exchangeNoticePattern = equityScalarFieldPattern("""Exchange""")
+private val supportedRwfNoticePattern = pattern("""RWF[.;]?""")
+private val supportedRseNoticePattern = pattern("""RSE[.;]?""")
 
 // A separated sign must not be discarded when taking the last amount token.
 private val separatedAmountSignPattern = pattern("""[+-]\s+\d""")
 private val amountTokenSeparator = Regex("\\s+")
+// Supported charge columns contain numeric quantities/rates and optional Rwandan-franc labels.
+// Admit the whole row so taking its final amount cannot silently discard a foreign currency.
+private val equityChargeRowPattern = pattern("""(?:(?:RWF|FRW)\b|[\d.,%@\s])*""")
 
 // Read and serialize charge fields in this order to preserve missing-field and JSON ordering.
 private val grossConsiderationPattern = pattern("Gross\\s+Consideration[ \\t]+([^\\n]+)")
@@ -381,7 +408,7 @@ private fun String.readEquityChargeRows(): ParsedEquityCharges =
     )
 
 private fun equityChargeAmount(row: String): Double? {
-    if (separatedAmountSignPattern.containsMatchIn(row)) {
+    if (separatedAmountSignPattern.containsMatchIn(row) || !equityChargeRowPattern.matches(row)) {
         return null
     }
     return documentNumber(
@@ -470,8 +497,17 @@ private fun ParsedEquityContract.toReviewRecord(charges: ParsedEquityCharges): J
         .put("totalCharges", charges.totalCharges.toReviewNumber())
         .put("netAmountPayable", charges.netAmountPayable.toReviewNumber())
 
-private fun String.hasRwfRseNotices(): Boolean =
-    currencyNoticePattern.containsMatchIn(this) && exchangeNoticePattern.containsMatchIn(this)
+private fun String.hasRwfRseNotices(): Boolean {
+    val currencies = currencyNoticePattern.findAll(this).map { it.groupValues[1].trim() }.toList()
+    val currencyFields = currencyFieldPattern.findAll(this).map { it.groupValues[1].trim() }
+    val exchanges = exchangeNoticePattern.findAll(this).map { it.groupValues[1].trim() }.toList()
+    // One supported notice cannot override another printed currency or market declaration.
+    return currencies.isNotEmpty() &&
+        currencies.all(supportedRwfNoticePattern::matches) &&
+        currencyFields.all(supportedRwfNoticePattern::matches) &&
+        exchanges.isNotEmpty() &&
+        exchanges.all(supportedRseNoticePattern::matches)
+}
 
 private fun JsonRecord.equityReviewWarnings(missing: List<String>, usedOcr: Boolean): List<String> {
     val warnings = mutableListOf<String>()

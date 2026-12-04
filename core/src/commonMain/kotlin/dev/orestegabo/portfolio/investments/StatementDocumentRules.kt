@@ -4,9 +4,12 @@ private const val MAX_STATEMENT_ROWS = 500
 private const val MAX_STATEMENT_PURCHASE_AMOUNT = 1e13
 private val statementBrokerPattern = pattern("""\bBK\s+CAPITAL\b""")
 private val statementHeaderPattern = pattern("""\bCLIENT\s+STATEMENT\b""")
-private val statementRwfBalancePattern = pattern("""Balance\s*\(RWF\)""")
-// Preserve case-sensitive currency-token admission; labels elsewhere are case-insensitive.
-private val statementForeignCurrencyPattern = Regex("""\b(?:USD|EUR|GBP)\b""")
+private val statementBalanceCurrencyPattern = pattern("""\bBalance[ \t]*\(([^\n)]*)\)""")
+private val statementCurrencyFieldPattern = pattern("""\b(?:Settlement[ \t]+)?Currency[ \t]*:[ \t]*([^\n]*)""")
+private val statementCurrencyNoticePattern = pattern("""All\s+figures\s+are\s+in[ \t]+([^\n]*)""")
+private val statementSupportedCurrencyPattern = pattern("""RWF[.;]?""")
+// Retain the existing foreign-code exclusions, including lower-case text from OCR/extraction.
+private val statementForeignCurrencyPattern = pattern("""\b(?:USD|EUR|GBP)\b""")
 private val statementDatePattern = pattern("""^(\d{1,2})-(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)-(\d{4})$""")
 private val statementFromPattern = pattern("From\\s+Date\\s*:[ \\t]*(\\S+)")
 private val statementToPattern = pattern("To\\s+Date\\s*:[ \\t]*(\\S+)")
@@ -52,7 +55,7 @@ internal fun parseStatementDocument(raw: String, usedOcr: Boolean): JsonRecord? 
     if (!statementBrokerPattern.containsMatchIn(raw) || !statementHeaderPattern.containsMatchIn(raw)) {
         return null
     }
-    if (!statementRwfBalancePattern.containsMatchIn(raw) || statementForeignCurrencyPattern.containsMatchIn(raw)) {
+    if (!raw.hasOnlyRwfStatementCurrencies()) {
         failStatement()
     }
     val period = readStatementPeriod(raw)
@@ -70,6 +73,17 @@ internal fun parseStatementDocument(raw: String, usedOcr: Boolean): JsonRecord? 
 }
 
 private fun failStatement(): Nothing = throw DocumentParseException()
+
+private fun String.hasOnlyRwfStatementCurrencies(): Boolean {
+    val balances = statementBalanceCurrencyPattern.findAll(this).map { it.groupValues[1].trim() }.toList()
+    if (balances.isEmpty() || balances.any { !it.equals("RWF", ignoreCase = true) }) {
+        return false
+    }
+    val declarations = statementCurrencyFieldPattern.findAll(this) + statementCurrencyNoticePattern.findAll(this)
+    // A supported balance heading never authorizes amounts explicitly declared in another currency.
+    return !statementForeignCurrencyPattern.containsMatchIn(this) &&
+        declarations.all { statementSupportedCurrencyPattern.matches(it.groupValues[1].trim()) }
+}
 
 private fun statementDate(text: String): String {
     val match = statementDatePattern.find(text) ?: return ""

@@ -163,24 +163,21 @@ class EquityDocumentEdgeCasesTest {
     }
 
     @Test
-    fun knownAmbiguityWhitespaceSeparatedFieldSuffixesAreCurrentlyIgnored() {
-        // Characterization, not an endorsement: these captures stop after their first non-space token.
-        for (text in
+    fun whitespaceSeparatedFieldSuffixesCannotSilentlyBecomeValidValues() {
+        for ((text, expectedMissing) in
             listOf(
-                contract.replace("No. of Shares : 1", "No. of Shares : 1 ignored"),
-                contract.replace("Price : 100.00", "Price : 100.00 ignored"),
-                contract.replace("ISIN Code : RW000A1JCYA", "ISIN Code : RW000A1JCYA ignored"),
+                contract.replace("No. of Shares : 1", "No. of Shares : 1 ignored") to "number of shares",
+                contract.replace("Price : 100.00", "Price : 100.00 ignored") to "share price",
+                contract.replace("ISIN Code : RW000A1JCYA", "ISIN Code : RW000A1JCYA ignored") to "ticker",
             )) {
-            val fields = completeReview(text).getJSONObject("fields")
-            assertEquals(1.0, fields.getDouble("shares"))
-            assertEquals(100.0, fields.getDouble("pricePerShare"))
-            assertEquals("RW000A1JCYA", fields.text("isin"))
+            val parsed = review(text)
+            assertEquals(listOf(expectedMissing), missing(parsed))
+            assertNull(validateEquityDocument(parsed.getJSONObject("fields")))
         }
     }
 
     @Test
-    fun knownAmbiguityOptionalReferenceCapturesCurrentlyKeepOnlyMatchingPrefixes() {
-        // Future stricter reference admission must deliberately update this documented legacy behavior.
+    fun optionalReferencesKeepTheirFullPrintedIdentifiers() {
         val fields =
             completeReview(
                     contract +
@@ -193,19 +190,60 @@ class EquityDocumentEdgeCasesTest {
                             .trimIndent(),
                 )
                 .getJSONObject("fields")
-        assertEquals("ACCOUNT", fields.text("cdsAccountNo"))
-        assertEquals("REF", fields.text("cdsReference"))
-        assertEquals("123", fields.text("tradeReportId"))
+        assertEquals("ACCOUNT-123", fields.text("cdsAccountNo"))
+        assertEquals("REF/456", fields.text("cdsReference"))
+        assertEquals("123ABC", fields.text("tradeReportId"))
     }
 
     @Test
-    fun knownAmbiguityContradictoryMarketNoticesCurrentlyDoNotBlockRecognition() {
-        // Presence-only notices do not establish that no conflicting currency/exchange was printed.
-        for (extra in listOf("All figures are in USD", "Exchange : NSE")) {
-            val fields = completeReview(contract + "\n$extra\n").getJSONObject("fields")
-            assertEquals("RWF", fields.text("currency"))
-            assertEquals("RSE", fields.text("exchange"))
+    fun conflictingCurrencyOrExchangeNoticesBlockPurchaseRecognition() {
+        for (extra in
+            listOf(
+                "All figures are in USD",
+                "All figures are in EUR",
+                "All figures are in RWF and USD",
+                "Currency : USD",
+                "Settlement Currency : USD",
+                "Exchange : NSE",
+                "Exchange : RSE/NSE",
+            )) {
+            assertNull(InvestmentDocumentRules.parseEquity(contract + "\n$extra\n"), extra)
         }
+    }
+
+    @Test
+    fun recognizedAdjacentFieldsRemainSeparateWithoutDiscardingUnrecognizedSuffixes() {
+        val sameLine =
+            contract.replace(
+                "No. of Shares : 1\nExchange : RSE Price : 100.00",
+                "No. of Shares : 1 Exchange : RSE Price : 100.00",
+            ) + "\nCDS Account No. : ACCOUNT-123 CDS Ref. No. : REF/456 Trade Report ID : 123ABC\n"
+        val fields = completeReview(sameLine).getJSONObject("fields")
+        assertEquals(1.0, fields.getDouble("shares"))
+        assertEquals(100.0, fields.getDouble("pricePerShare"))
+        assertEquals("ACCOUNT-123", fields.text("cdsAccountNo"))
+        assertEquals("REF/456", fields.text("cdsReference"))
+        assertEquals("123ABC", fields.text("tradeReportId"))
+
+        val malformed = sameLine.replace("Price : 100.00", "Price : 100.00 extra")
+        assertEquals(listOf("share price"), missing(review(malformed)))
+        completeReview(contract.replace("ISIN Code :", "ISIN Code\n :"))
+    }
+
+    @Test
+    fun emptyAdjacentReferenceDoesNotCaptureTheNextLabeledField() {
+        val fields =
+            completeReview(contract + "\nCDS Account No. : CDS Ref. No. : REF/456 Trade Report ID : 123ABC\n")
+                .getJSONObject("fields")
+        assertEquals("", fields.text("cdsAccountNo"))
+        assertEquals("REF/456", fields.text("cdsReference"))
+        assertEquals("123ABC", fields.text("tradeReportId"))
+    }
+
+    @Test
+    fun repeatedSupportedMarketNoticesAndLabeledCurrencyKeepTheExistingRwfPurchase() {
+        completeReview(contract + "\nAll figures are in RWF.\nExchange : RSE\nCurrency : RWF\n")
+        completeReview(contract.replace("All figures are in RWF", "All figures are in RWF Currency : RWF"))
     }
 
     @Test
@@ -271,6 +309,49 @@ class EquityDocumentEdgeCasesTest {
                 code,
             )
         }
+    }
+
+    @Test
+    fun foreignCurrencyInAnyChargeRowCannotBeDiscardedBeforeReadingTheAmount() {
+        val rows =
+            mapOf(
+                "Gross Consideration 1 @ 100.00 100.00" to "gross consideration",
+                "Brokerage Commission 0.0000% 0.00" to "brokerage commission",
+                "RSE Transaction Fee 0.0000% 0.00" to "rse transaction fee",
+                "CSD Transaction Levy 0.0000% 0.00" to "csd transaction levy",
+                "CMA Transaction Fee 0.0000% 0.00" to "cma transaction fee",
+                "Total Charges 0.00" to "total charges",
+                "NET AMOUNT PAYABLE 100.00" to "net amount payable",
+            )
+        for ((row, field) in rows) {
+            for (currency in listOf("USD", "usd", "EUR", "GBP", "KES", "ZAR", "JPY", "$", "€", "¥", "RWFX")) {
+                val changed = row.substringBeforeLast(' ') + " $currency " + row.substringAfterLast(' ')
+                val parsed = review(contract.replace(row, changed))
+                assertEquals(listOf(field), missing(parsed), "$field: $currency")
+            }
+        }
+    }
+
+    @Test
+    fun chargeRowsKeepPercentagesQuantitiesAndExplicitRwandanFrancAmounts() {
+        for (currency in listOf("RWF", "FRW", "rwf", "frw")) {
+            val text =
+                contract
+                    .replace("Gross Consideration 1 @ 100.00 100.00", "Gross Consideration 1 @ 100.00 $currency 100.00")
+                    .replace("Brokerage Commission 0.0000% 0.00", "Brokerage Commission 0.0000% $currency 0.00")
+                    .replace("NET AMOUNT PAYABLE 100.00", "NET AMOUNT PAYABLE $currency 100.00")
+            val fields = completeReview(text).getJSONObject("fields")
+            assertEquals(100.0, fields.getDouble("grossConsideration"))
+            assertEquals(0.0, fields.getDouble("brokerageCommission"))
+            assertEquals(100.0, fields.getDouble("netAmountPayable"))
+            assertEquals("RWF", fields.text("currency"))
+        }
+    }
+
+    @Test
+    fun aForeignCurrencySuffixCannotTurnTheUnitPriceIntoRwf() {
+        val parsed = review(contract.replace("Price : 100.00", "Price : 100.00 USD"))
+        assertEquals(listOf("share price"), missing(parsed))
     }
 
     @Test
