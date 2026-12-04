@@ -369,7 +369,7 @@ fun EquityEditor(
                                 .put("instrumentType", "equity")
                                 .put("exchange", "RSE")
                                 .put("currency", "RWF")
-                                .put("status", "active")
+                                .put("status", InvestmentStatus.ACTIVE.wireValue)
                                 .put("notes", if (model.isGuest) existing.text("notes") else "")
                         equityFields.forEach { field ->
                             val value = values[field.key].orEmpty().trim()

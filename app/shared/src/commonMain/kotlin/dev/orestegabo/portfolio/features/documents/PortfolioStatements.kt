@@ -55,7 +55,11 @@ internal class PortfolioStatements(
                     "/api/bonds/statement-items/$id/resolve",
                     "POST",
                     JsonRecord()
-                        .put("action", if (purchaseId == null) "clear" else "link")
+                        .put(
+                            "action",
+                            (if (purchaseId == null) StatementDecisionAction.CLEAR else StatementDecisionAction.LINK)
+                                .wireValue,
+                        )
                         .put("purchaseId", purchaseId.orEmpty())
                         .put("reason", reason.trim())
                         .put("expectedDecisionAt", item.rows("decisions").lastOrNull()?.text("at").orEmpty()),

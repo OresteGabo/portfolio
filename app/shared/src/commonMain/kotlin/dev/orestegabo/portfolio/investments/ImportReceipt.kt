@@ -38,6 +38,10 @@ internal data class ImportReceipt(
     val events: List<ImportEvent> = emptyList(),
     val updatedAt: String = createdAt,
 ) {
+    /** The raw kind remains the history contract; a missing/unknown value has no typed workflow meaning. */
+    val documentKind: InvestmentDocumentKind?
+        get() = InvestmentDocumentKind.fromWireOrNull(kind)
+
     fun json() = encodeImportReceipt(this)
 }
 

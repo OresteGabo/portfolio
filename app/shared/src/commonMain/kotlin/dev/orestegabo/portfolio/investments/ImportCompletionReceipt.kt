@@ -25,17 +25,17 @@ internal fun ImportCompletionReceipt(
 ) {
     val colours = MaterialTheme.colorScheme
     val type =
-        when (entry.kind) {
-            "equity" -> "Share contract"
-            "bond" -> "Bond confirmation"
-            "bond-application" -> "Bond application form"
-            "bond-issuance" -> "Issuance report"
-            "statement" -> "Account statement"
+        when (entry.documentKind) {
+            InvestmentDocumentKind.EQUITY -> "Share contract"
+            InvestmentDocumentKind.BOND -> "Bond confirmation"
+            InvestmentDocumentKind.BOND_APPLICATION -> "Bond application form"
+            InvestmentDocumentKind.BOND_ISSUANCE -> "Issuance report"
+            InvestmentDocumentKind.STATEMENT -> "Account statement"
             else -> "PDF document"
         }
     val identity =
         JsonRecord(document?.toString() ?: "{}")
-            .put("category", if (entry.kind == "bond-issuance") "Bond issuance" else type)
+            .put("category", if (entry.documentKind == InvestmentDocumentKind.BOND_ISSUANCE) "Bond issuance" else type)
     // Holdings can supply an explicit symbol when the document metadata only has the security name.
     listOf("ticker", "securityName").forEach { field ->
         if (identity.text(field).isBlank() && investment?.text(field)?.isNotBlank() == true)
@@ -44,14 +44,18 @@ internal fun ImportCompletionReceipt(
     val logo = documentInvestmentLogo(identity)
     val title =
         document?.text("instrumentName")?.takeIf(String::isNotBlank)
-            ?: investment?.text(if (entry.kind == "equity") "securityName" else "bondName")?.takeIf(String::isNotBlank)
+            ?: investment
+                ?.text(if (entry.documentKind == InvestmentDocumentKind.EQUITY) "securityName" else "bondName")
+                ?.takeIf(String::isNotBlank)
             ?: logo?.name
             ?: document?.text("label")?.takeIf(String::isNotBlank)
             ?: entry.fileName
     val issuer = document?.text("issuer").orEmpty()
     val date =
         document?.text("documentDate")?.takeIf(String::isNotBlank)
-            ?: investment?.text(if (entry.kind == "equity") "tradeDate" else "purchaseDate").orEmpty()
+            ?: investment
+                ?.text(if (entry.documentKind == InvestmentDocumentKind.EQUITY) "tradeDate" else "purchaseDate")
+                .orEmpty()
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(
             Modifier.semantics { liveRegion = LiveRegionMode.Polite },

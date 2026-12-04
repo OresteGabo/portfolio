@@ -56,13 +56,13 @@ internal object GuestPortfolioSchema {
                     entry.getDouble("amount") >= 0,
             )
             require(
-                entry.text("kind") in listOf("deposit", "withdrawal", "dividend", "sale") &&
+                CashLedgerKind.fromWireOrNull(entry.text("kind")) != null &&
                     entry.text("currency").matches(currencyPattern),
             )
             Instant.parse(entry.text("createdAt"))
         }
         entries
-            .filter { it.text("kind") in listOf("sale", "dividend") }
+            .filter { CashLedgerKind.fromWireOrNull(it.text("kind"))?.requiresSharePurchase == true }
             .forEach { entry ->
                 val lot = root.rows("holdings").singleOrNull { it.text("id") == entry.text("holdingId") }
                 require(lot != null && lot.text("currency") == entry.text("currency"))
@@ -72,7 +72,7 @@ internal object GuestPortfolioSchema {
 
     private fun validateSaleAllocations(root: JsonRecord, entries: List<JsonRecord>) {
         entries
-            .filter { it.text("kind") == "sale" }
+            .filter { CashLedgerKind.fromWireOrNull(it.text("kind")) == CashLedgerKind.SALE }
             .groupBy { it.text("holdingId") }
             .forEach { (id, sales) ->
                 val original = root.rows("holdings").single { it.text("id") == id }
@@ -232,7 +232,15 @@ internal object GuestPortfolioSchema {
     fun normalizeBond(raw: JsonRecord): JsonRecord {
         val p = localFields(raw, bondKeys)
         require(p.text("bondName").isNotBlank() && p.text("currency").matches(currencyPattern))
-        require(p.text("status") in listOf("submitted", "active", "sold", "matured"))
+        require(
+            InvestmentStatus.fromWireOrNull(p.text("status")) in
+                listOf(
+                    InvestmentStatus.SUBMITTED,
+                    InvestmentStatus.ACTIVE,
+                    InvestmentStatus.SOLD,
+                    InvestmentStatus.MATURED,
+                ),
+        )
         require(
             p.getDouble("faceValue") > 0 &&
                 p.getDouble("pricePercent") > 0 &&
@@ -256,7 +264,9 @@ internal object GuestPortfolioSchema {
                 p.text("ticker").isNotBlank() &&
                 p.text("currency").matches(currencyPattern),
         )
-        require(p.text("status") in listOf("active", "sold"))
+        require(
+            InvestmentStatus.fromWireOrNull(p.text("status")) in listOf(InvestmentStatus.ACTIVE, InvestmentStatus.SOLD),
+        )
         require(calendarDate(p.text("tradeDate")) != null && calendarDate(p.text("settlementDate")) != null)
         val shares = p.getDouble("shares")
         val price = p.getDouble("pricePerShare")

@@ -127,7 +127,8 @@ class GuestPdfImport(
     fun fields(): JsonRecord? = review?.let { raw ->
         runCatching { importedPurchaseInput(raw) }
             .getOrElse {
-                JsonRecord(requireNotNull(raw.optJSONObject("fields")).toString()).put("status", "active")
+                JsonRecord(requireNotNull(raw.optJSONObject("fields")).toString())
+                    .put("status", InvestmentStatus.ACTIVE.wireValue)
             }
     }
 

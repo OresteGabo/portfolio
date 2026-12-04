@@ -4,7 +4,7 @@ import kotlinx.datetime.LocalDate
 
 /** Today's manually confirmed payment is complete; an automatic marker is not bank evidence. */
 internal fun nextDetailCoupon(purchase: JsonRecord, receipts: List<JsonRecord>, today: LocalDate): LocalDate? {
-    if (purchase.text("status") != "active") return null
+    if (InvestmentStatus.fromWireOrNull(purchase.text("status")) != InvestmentStatus.ACTIVE) return null
     val terms = purchase.terms() ?: return null
     return couponSchedule(terms).firstOrNull { due ->
         due >= today &&

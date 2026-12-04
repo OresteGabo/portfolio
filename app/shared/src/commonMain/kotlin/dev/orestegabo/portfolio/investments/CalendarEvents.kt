@@ -76,7 +76,10 @@ fun investmentCalendarEvents(issuances: List<JsonRecord>, portfolio: PortfolioSn
         }
     }
     portfolio.purchases
-        .filter { it.text("status") in setOf("active", "submitted") }
+        .filter {
+            InvestmentStatus.fromWireOrNull(it.text("status")) in
+                setOf(InvestmentStatus.ACTIVE, InvestmentStatus.SUBMITTED)
+        }
         .forEach { purchase ->
             purchase.terms()?.let { terms ->
                 scheduledBondPayments(terms).forEach { flow ->

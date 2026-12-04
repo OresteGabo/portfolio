@@ -34,8 +34,8 @@ internal fun ShareContractConversationReview(
     val expected = expectedJson.takeIf(String::isNotBlank)?.let(::JsonRecord)
     FinancialText(body.text("securityName"), fontWeight = FontWeight.Bold)
     Fact("Shares", body.text("shares"))
-    Fact("Price", money(body.optDouble("pricePerShare"), "RWF"))
-    Fact("Cost", money(body.optDouble("netAmountPayable"), "RWF"))
+    Fact("Price", money(body.optDouble("pricePerShare"), SupportedCurrency.RWF.code))
+    Fact("Cost", money(body.optDouble("netAmountPayable"), SupportedCurrency.RWF.code))
     Fact("Trade date", displayDate(body.text("tradeDate")))
     if (review.optBoolean("usedOcr"))
         AppText(
@@ -61,7 +61,7 @@ internal fun ShareContractConversationReview(
                     "${order.text("ticker")} · ${formatNumber(order.optDouble("shares"))} ${localized("shares")}",
                 )
                 FinancialText(
-                    "${money(order.optDouble("pricePerShare"), "RWF")} · ${displayDate(order.text("requestDate"))}",
+                    "${money(order.optDouble("pricePerShare"), SupportedCurrency.RWF.code)} · ${displayDate(order.text("requestDate"))}",
                     style = MaterialTheme.typography.labelMedium,
                 )
             }
@@ -86,7 +86,7 @@ internal fun ShareContractConversationReview(
                     "${formatNumber(saved.optDouble("shares"))} ${localized("shares")} · ${displayDate(saved.text("tradeDate"))}",
                 )
                 FinancialText(
-                    "${saved.text("contractNote")} · ${money(saved.optDouble("netAmountPayable"), "RWF")}",
+                    "${saved.text("contractNote")} · ${money(saved.optDouble("netAmountPayable"), SupportedCurrency.RWF.code)}",
                     style = MaterialTheme.typography.labelMedium,
                 )
             }
@@ -151,37 +151,38 @@ internal fun ShareContractConversationReview(
     }
 }
 
-private fun shareContractFieldValue(value: JsonRecord, field: String): String =
-    when {
-        field == "shares" -> if (value.has(field)) formatNumber(value.optDouble(field)) else "—"
-        field in shareContractNumberFields -> if (value.has(field)) money(value.optDouble(field), "RWF") else "—"
-        field in listOf("tradeDate", "settlementDate") ->
-            value.text(field).takeIf(String::isNotBlank)?.let(::displayDate) ?: "—"
-        else -> value.text(field).ifBlank { "—" }
+private fun shareContractFieldValue(value: JsonRecord, field: ShareContractField): String {
+    val key = field.wireName
+    return when (field.valueKind) {
+        ShareContractValueKind.QUANTITY -> if (value.has(key)) formatNumber(value.optDouble(key)) else "—"
+        ShareContractValueKind.MONEY ->
+            if (value.has(key)) money(value.optDouble(key), SupportedCurrency.RWF.code) else "—"
+        ShareContractValueKind.DATE -> value.text(key).takeIf(String::isNotBlank)?.let(::displayDate) ?: "—"
+        ShareContractValueKind.TEXT -> value.text(key).ifBlank { "—" }
     }
+}
 
-private fun shareContractFieldLabel(field: String): String =
+private fun shareContractFieldLabel(field: ShareContractField): String =
     when (field) {
-        "isin" -> "ISIN"
-        "ticker" -> "Ticker"
-        "currency" -> "Currency"
-        "exchange" -> "Exchange"
-        "securityName" -> "Security"
-        "tradeDate" -> "Trade date"
-        "settlementDate" -> "Settlement"
-        "broker" -> "Broker"
-        "contractNote" -> "Contract reference"
-        "cdsAccountNo" -> "CDS account"
-        "cdsReference" -> "CDS reference"
-        "tradeReportId" -> "Trade report"
-        "shares" -> "Shares"
-        "pricePerShare" -> "Price"
-        "grossConsideration" -> "Gross consideration"
-        "brokerageCommission" -> "Brokerage commission"
-        "rseTransactionFee" -> "RSE transaction fee"
-        "csdTransactionLevy" -> "CSD transaction levy"
-        "cmaTransactionFee" -> "CMA transaction fee"
-        "totalCharges" -> "Total charges"
-        "netAmountPayable" -> "Cost"
-        else -> field
+        ShareContractField.ISIN -> "ISIN"
+        ShareContractField.TICKER -> "Ticker"
+        ShareContractField.CURRENCY -> "Currency"
+        ShareContractField.EXCHANGE -> "Exchange"
+        ShareContractField.SECURITY_NAME -> "Security"
+        ShareContractField.TRADE_DATE -> "Trade date"
+        ShareContractField.SETTLEMENT_DATE -> "Settlement"
+        ShareContractField.BROKER -> "Broker"
+        ShareContractField.CONTRACT_NOTE -> "Contract reference"
+        ShareContractField.CDS_ACCOUNT -> "CDS account"
+        ShareContractField.CDS_REFERENCE -> "CDS reference"
+        ShareContractField.TRADE_REPORT -> "Trade report"
+        ShareContractField.SHARES -> "Shares"
+        ShareContractField.PRICE_PER_SHARE -> "Price"
+        ShareContractField.GROSS_CONSIDERATION -> "Gross consideration"
+        ShareContractField.BROKERAGE_COMMISSION -> "Brokerage commission"
+        ShareContractField.RSE_FEE -> "RSE transaction fee"
+        ShareContractField.CSD_LEVY -> "CSD transaction levy"
+        ShareContractField.CMA_FEE -> "CMA transaction fee"
+        ShareContractField.TOTAL_CHARGES -> "Total charges"
+        ShareContractField.NET_PAYABLE -> "Cost"
     }

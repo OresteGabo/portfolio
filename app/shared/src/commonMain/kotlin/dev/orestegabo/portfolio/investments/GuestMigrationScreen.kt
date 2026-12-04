@@ -144,7 +144,11 @@ internal fun GuestMigrationScreen(model: PortfolioModel, transfer: GuestMigratio
                         }
                         if (row.id in expanded) {
                             if (kind == "bond") {
-                                if (row.record.text("status") == "submitted") PendingPurchaseFacts(row.record)
+                                if (
+                                    InvestmentStatus.fromWireOrNull(row.record.text("status")) ==
+                                        InvestmentStatus.SUBMITTED
+                                )
+                                    PendingPurchaseFacts(row.record)
                                 else BondPurchaseFacts(row.record)
                             } else SharePurchaseFacts(row.record)
                         }

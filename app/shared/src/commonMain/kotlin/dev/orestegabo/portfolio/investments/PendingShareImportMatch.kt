@@ -5,7 +5,7 @@ package dev.orestegabo.portfolio.investments
  * actual date and costs remain authoritative. Exact price/month suggestions lead, without choosing one automatically.
  */
 internal fun matchingPendingShareOrders(review: JsonRecord, orders: List<JsonRecord>): List<JsonRecord> {
-    if (review.text("kind") != "equity") return emptyList()
+    if (review.documentKind != InvestmentDocumentKind.EQUITY) return emptyList()
     val purchase = runCatching { importedPurchaseInput(review) }.getOrNull() ?: return emptyList()
     if (listOf("shares", "pricePerShare").any { !purchase.optDouble(it).isFinite() || purchase.optDouble(it) <= 0 })
         return emptyList()
@@ -31,7 +31,9 @@ internal fun matchingPendingShareOrders(review: JsonRecord, orders: List<JsonRec
  * suggestions.
  */
 internal fun pendingShareContractInput(review: JsonRecord, order: JsonRecord): JsonRecord {
-    require(review.text("kind") == "equity") { "Choose the share purchase contract for this order." }
+    require(review.documentKind == InvestmentDocumentKind.EQUITY) {
+        "Choose the share purchase contract for this order."
+    }
     val body = importedPurchaseInput(review)
     require(pendingShareIdentityMatches(body, order)) {
         "This contract does not match the pending security or number of shares. Edit the order first if the quantity changed."
@@ -43,7 +45,7 @@ private fun pendingShareIdentityMatches(purchase: JsonRecord, order: JsonRecord)
     val ticker = purchase.text("ticker").trim()
     val currency = purchase.text("currency")
     val expectedIsin = order.text("isin").trim()
-    return order.text("status") == "pending" &&
+    return ShareOrderStatus.fromWireOrNull(order.text("status")) == ShareOrderStatus.PENDING &&
         ticker.isNotBlank() &&
         ticker.equals(order.text("ticker").trim(), true) &&
         currency.isNotBlank() &&

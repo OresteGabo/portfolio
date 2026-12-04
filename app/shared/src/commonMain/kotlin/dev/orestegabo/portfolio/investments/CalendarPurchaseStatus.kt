@@ -30,7 +30,7 @@ fun calendarIssuePurchases(
         val purchaseIsin = security(purchase.text("isin"))
         val purchaseCurrency = purchase.text("currency").uppercase()
         val type = purchase.text("instrumentType").lowercase()
-        purchase.text("status") != "cancelled" &&
+        InvestmentStatus.fromWireOrNull(purchase.text("status")) != InvestmentStatus.CANCELLED &&
             (purchaseCurrency.isBlank() || purchaseCurrency == currency) &&
             (type.isBlank() || type in setOf("treasury", "government")) &&
             settlement != null &&
@@ -38,8 +38,8 @@ fun calendarIssuePurchases(
             if (isin.isNotBlank() && purchaseIsin.isNotBlank()) isin == purchaseIsin
             else maturity != null && calendarDate(purchase.text("maturityDate")) == maturity
     }
-    val active = records.filter { it.text("status") == "active" }
-    val pending = records.any { it.text("status") == "submitted" }
+    val active = records.filter { InvestmentStatus.fromWireOrNull(it.text("status")) == InvestmentStatus.ACTIVE }
+    val pending = records.any { InvestmentStatus.fromWireOrNull(it.text("status")) == InvestmentStatus.SUBMITTED }
     val documentIds = documents.map { it.text("id") }.filter(String::isNotBlank).toSet()
     val withPdf = active.any { it.text("confirmationDocumentId").takeIf(String::isNotBlank) in documentIds }
     return CalendarIssuePurchases(

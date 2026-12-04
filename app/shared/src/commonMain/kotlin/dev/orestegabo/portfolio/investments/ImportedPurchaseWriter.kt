@@ -47,7 +47,8 @@ internal class ImportedPurchaseWriter(
         val matches =
             if (bond && id == null)
                 currentApi().request("/api/bonds/purchases").rows("purchases").filter {
-                    it.text("confirmationDocumentId") == storedDocument && it.text("status") != "submitted"
+                    it.text("confirmationDocumentId") == storedDocument &&
+                        InvestmentStatus.fromWireOrNull(it.text("status")) != InvestmentStatus.SUBMITTED
                 }
             else if (
                 !bond && (purchase.text("contractNote").isNotBlank() || purchase.text("tradeReportId").isNotBlank())

@@ -19,14 +19,20 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.orestegabo.portfolio.features.documents.StatementDecisionAction
+import dev.orestegabo.portfolio.features.documents.StatementEvidence
+import dev.orestegabo.portfolio.features.documents.StatementItemState
+import dev.orestegabo.portfolio.features.documents.StatementReconciliationStatus
+import dev.orestegabo.portfolio.features.documents.statementItemState
 import kotlin.math.abs
 
 /** A statement debit is not a bond principal or a complete share contract. */
 fun statementConfirmationMatches(item: JsonRecord, review: JsonRecord): Boolean {
     val purchase = runCatching { importedPurchaseInput(review) }.getOrNull() ?: return false
-    if (review.text("kind") != item.text("kind") || purchase.text("currency") != "RWF") return false
+    val kind = review.documentKind ?: return false
+    if (kind != item.documentKind || purchase.text("currency") != "RWF") return false
     fun near(a: Double, b: Double) = abs(a - b) <= .02
-    if (item.text("kind") == "equity")
+    if (kind == InvestmentDocumentKind.EQUITY)
         return purchase.text("broker").uppercase().replace(Regex("[^A-Z0-9]"), "") == "BKCAPITAL" &&
             purchase.text("contractNote") == item.text("contractNote") &&
             purchase.text("ticker") == item.text("ticker") &&
@@ -51,7 +57,7 @@ fun MissingStatementTile(item: JsonRecord, open: () -> Unit) {
             headlineContent = { AppText(item.text("title"), maxLines = 1, overflow = TextOverflow.Ellipsis) },
             supportingContent = {
                 FinancialText(
-                    "${if (item.text("state") == "review-required") "Review required" else "Missing PDF"} · ${displayDate(item.text("date"))} · ${money(item.optDouble("amount"), "RWF")}",
+                    "${if (item.statementItemState == StatementItemState.REVIEW_REQUIRED) "Review required" else "Missing PDF"} · ${displayDate(item.text("date"))} · ${money(item.optDouble("amount"), "RWF")}",
                 )
             },
             leadingContent = {
@@ -75,7 +81,8 @@ fun MissingDocumentsScreen(model: PortfolioModel, open: (JsonRecord) -> Unit) {
             item { EmptyState("No missing documents", EmptyArtwork.DOCUMENTS, compact = true) }
         items(model.statementItems, key = { it.text("id") }) { row ->
             MissingStatementTile(row) {
-                if (row.text("state") == "review-required") model.showStatementRecordReview(row) else open(row)
+                if (row.statementItemState == StatementItemState.REVIEW_REQUIRED) model.showStatementRecordReview(row)
+                else open(row)
             }
         }
     }
@@ -131,16 +138,18 @@ internal fun StatementReconciliationDialog(model: PortfolioModel, upload: (JsonR
             LazyColumn(Modifier.heightIn(max = 480.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 if (rows.isEmpty()) item { AppText("No reconciliation records are linked to this PDF yet.") }
                 items(rows, key = { it.text("id") }) { row ->
+                    val evidence = StatementEvidence(row)
                     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         AppText(row.text("title"), fontWeight = FontWeight.Bold)
                         FinancialText("${displayDate(row.text("date"))} · ${money(row.optDouble("amount"))}")
                         AppText(
-                            when (statementReconciliationStatus(row)) {
-                                "matched" ->
-                                    if (row.text("matchMethod") == "manual") "Matched · confirmed by you"
+                            when (evidence.reconciliationStatus) {
+                                StatementReconciliationStatus.MATCHED ->
+                                    if (evidence.manuallyMatched) "Matched · confirmed by you"
                                     else "Matched · reference and figures agree"
-                                "review-required" -> "Review required · verify the source before linking"
-                                "unmatched" -> "Unmatched · confirmation needed"
+                                StatementReconciliationStatus.REVIEW_REQUIRED ->
+                                    "Review required · verify the source before linking"
+                                StatementReconciliationStatus.UNMATCHED -> "Unmatched · confirmation needed"
                                 else -> "Evidence only · no holding or received income created"
                             },
                             style = MaterialTheme.typography.bodySmall,
@@ -171,12 +180,12 @@ internal fun StatementReconciliationDialog(model: PortfolioModel, upload: (JsonR
                             }
                         row.rows("candidates").forEach { purchase ->
                             FinancialText(
-                                "${purchase.text("isin")} · ${money(if (row.text("kind") == "equity") purchase.optDouble("netAmountPayable") else purchase.optDouble("faceValue"))}",
+                                "${purchase.text("isin")} · ${money(if (row.documentKind == InvestmentDocumentKind.EQUITY) purchase.optDouble("netAmountPayable") else purchase.optDouble("faceValue"))}",
                                 style = MaterialTheme.typography.bodySmall,
                             )
                             val proof =
                                 purchase.text(
-                                    if (row.text("kind") == "equity") "contractDocumentId"
+                                    if (row.documentKind == InvestmentDocumentKind.EQUITY) "contractDocumentId"
                                     else "confirmationDocumentId",
                                 )
                             if (proof.isNotBlank())
@@ -206,15 +215,15 @@ internal fun StatementReconciliationDialog(model: PortfolioModel, upload: (JsonR
                                 )
                             }
                         }
-                        if (statementReconciliationStatus(row) == "unmatched" && row.rows("bondOptions").isNotEmpty()) {
+                        if (
+                            evidence.reconciliationStatus == StatementReconciliationStatus.UNMATCHED &&
+                                row.rows("bondOptions").isNotEmpty()
+                        ) {
                             TextButton(enabled = !model.busy, onClick = { addingBond = row }) {
                                 AppText("Add bond from saved terms")
                             }
                         }
-                        if (
-                            row.text("matchMethod") == "manual" ||
-                                row.rows("decisions").lastOrNull()?.text("action") == "link"
-                        )
+                        if (evidence.canClearLink)
                             TextButton(
                                 enabled = !model.busy,
                                 onClick = {
@@ -225,8 +234,8 @@ internal fun StatementReconciliationDialog(model: PortfolioModel, upload: (JsonR
                                 AppText("Correct / clear this link")
                             }
                         if (
-                            row.text("kind") in listOf("bond", "equity") &&
-                                statementReconciliationStatus(row) != "matched"
+                            row.documentKind in listOf(InvestmentDocumentKind.BOND, InvestmentDocumentKind.EQUITY) &&
+                                evidence.reconciliationStatus != StatementReconciliationStatus.MATCHED
                         )
                             TextButton(
                                 enabled = !model.busy,
@@ -257,7 +266,7 @@ internal fun StatementReconciliationDialog(model: PortfolioModel, upload: (JsonR
                                     AppText("View purchase proof")
                                 }
                             AppText(
-                                "${decision.text("at").take(19)} · ${if (decision.text("action") == "link") "Linked" else "Cleared"} · ${decision.text("reason")}",
+                                "${decision.text("at").take(19)} · ${if (StatementDecisionAction.fromWireOrNull(decision.text("action")) == StatementDecisionAction.LINK) "Linked" else "Cleared"} · ${decision.text("reason")}",
                                 style = MaterialTheme.typography.bodySmall,
                             )
                         }
@@ -404,12 +413,4 @@ internal fun statementBondFigures(
         .put("withholdingTaxRate", values[4] / 100)
 }
 
-internal fun statementReconciliationStatus(row: JsonRecord): String =
-    row.text("reconciliationStatus").ifBlank {
-        when (row.text("state")) {
-            "recorded" -> "matched"
-            "missing" -> "unmatched"
-            "evidence" -> "evidence-only"
-            else -> "review-required"
-        }
-    }
+internal fun statementReconciliationStatus(row: JsonRecord): String = StatementEvidence(row).statusWireValue

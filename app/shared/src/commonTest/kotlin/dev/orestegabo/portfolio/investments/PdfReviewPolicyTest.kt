@@ -4,8 +4,34 @@ import kotlin.test.*
 
 class PdfReviewPolicyTest {
     @Test
+    fun typedKindViewReadsExactWireKindsWithoutChangingTheProposal() {
+        for (kind in InvestmentDocumentKind.entries) {
+            val review = JsonRecord().put("kind", kind.wireValue).readOnlyCopy()
+            val before = review.toString()
+            assertEquals(kind, review.documentKind)
+            assertEquals(kind.wireValue, review.text("kind"))
+            assertEquals(before, review.toString())
+        }
+        for (raw in listOf("", "unknown", "BOND", " equity ")) {
+            assertNull(JsonRecord().put("kind", raw).documentKind)
+        }
+        assertNull(JsonRecord().documentKind)
+    }
+
+    @Test
     fun purchaseContextPreservesAllDocumentKindsAndUnknownKindFallback() {
-        for (kind in listOf("bond", "equity", "statement", "bond-issuance", "unknown", "")) {
+        for (kind in
+            listOf(
+                "bond",
+                "equity",
+                "statement",
+                "bond-issuance",
+                "bond-application",
+                "unknown",
+                "",
+                "BOND",
+                " bond ",
+            )) {
             val review = JsonRecord().put("kind", kind).readOnlyCopy()
             validatePurchasePdfReview(review, false, null)
             if (kind in listOf("bond", "statement", "bond-issuance")) validatePurchasePdfReview(review, true, null)
@@ -88,7 +114,7 @@ class PdfReviewPolicyTest {
 
     @Test
     fun guestAdmissionRejectsOtherKindsAndMissingFieldsInTheSameOrder() {
-        for (kind in listOf("statement", "bond-issuance", "unknown", "")) {
+        for (kind in listOf("statement", "bond-issuance", "bond-application", "unknown", "", "BOND", " equity ")) {
             assertEquals(
                 "unsupported",
                 assertFailsWith<IllegalArgumentException> {
@@ -105,6 +131,34 @@ class PdfReviewPolicyTest {
                     }
                     .message,
             )
+        }
+    }
+
+    @Test
+    fun missingAndDifferentlyCasedKindsDoNotBecomePersonalPurchaseKinds() {
+        val reviews =
+            listOf(
+                JsonRecord(),
+                JsonRecord().put("kind", "EQUITY"),
+                JsonRecord().put("kind", " equity "),
+                JsonRecord().put("kind", "unsupported"),
+            )
+        for (review in reviews) {
+            val before = review.toString()
+            validatePurchasePdfReview(review, false, null)
+            assertFailsWith<IllegalArgumentException> { validatePurchasePdfReview(review, true, null) }
+            assertEquals(
+                "unsupported",
+                assertFailsWith<IllegalArgumentException> { validateGuestPdfReview(review) }.message,
+            )
+            val saved =
+                JsonRecord()
+                    .put("kind", review.text("kind"))
+                    .put("status", "active")
+                    .put("confirmationDocumentId", "doc")
+                    .put("contractDocumentId", "doc")
+            assertNull(completedImportPurchase(JsonRecord().put("id", "doc"), review, listOf(saved), null))
+            assertEquals(before, review.toString())
         }
     }
 

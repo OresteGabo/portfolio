@@ -58,9 +58,21 @@ internal fun annualReportScope(data: PortfolioReportData, year: Int): AnnualRepo
     // There is no disposal/status-change history: never invent when a sold holding left the portfolio.
     val uncertain =
         bonds.filter {
-            it.text("status") !in setOf("active", "submitted", "cancelled", "matured") ||
-                (it.text("status") in setOf("active", "matured") && calendarDate(it.text("maturityDate")) == null)
-        } + shares.filter { it.text("status") !in setOf("active", "submitted", "cancelled") }
+            InvestmentStatus.fromWireOrNull(it.text("status")) !in
+                setOf(
+                    InvestmentStatus.ACTIVE,
+                    InvestmentStatus.SUBMITTED,
+                    InvestmentStatus.CANCELLED,
+                    InvestmentStatus.MATURED,
+                ) ||
+                (InvestmentStatus.fromWireOrNull(it.text("status")) in
+                    setOf(InvestmentStatus.ACTIVE, InvestmentStatus.MATURED) &&
+                    calendarDate(it.text("maturityDate")) == null)
+        } +
+            shares.filter {
+                InvestmentStatus.fromWireOrNull(it.text("status")) !in
+                    setOf(InvestmentStatus.ACTIVE, InvestmentStatus.SUBMITTED, InvestmentStatus.CANCELLED)
+            }
     return AnnualReportScope(
         start,
         end,
@@ -69,14 +81,18 @@ internal fun annualReportScope(data: PortfolioReportData, year: Int): AnnualRepo
         shares.filter { it.during("tradeDate") },
         data.couponReceipts.orEmpty().filter { it.during("dueDate") },
         bonds.filter {
-            it.text("status") in setOf("active", "matured") &&
+            InvestmentStatus.fromWireOrNull(it.text("status")) in
+                setOf(InvestmentStatus.ACTIVE, InvestmentStatus.MATURED) &&
                 (calendarDate(it.text("settlementDate")) ?: calendarDate(it.text("purchaseDate")))?.let {
                     it <= cutoff
                 } == true &&
                 calendarDate(it.text("maturityDate"))?.let { date -> date > cutoff } == true
         },
         shares
-            .filter { it.text("status") == "active" && it.optDouble("remainingShares", it.optDouble("shares")) > 0 }
+            .filter {
+                InvestmentStatus.fromWireOrNull(it.text("status")) == InvestmentStatus.ACTIVE &&
+                    it.optDouble("remainingShares", it.optDouble("shares")) > 0
+            }
             .map {
                 JsonRecord(it.toString())
                     .put("shares", it.optDouble("remainingShares", it.optDouble("shares")))
@@ -353,14 +369,20 @@ private class AnnualReportWriter(
                     t("Year dividends", "Dividendes de l'annee") to
                         cash(
                             sumMoney(
-                                events.filter { it.text("kind") == "dividend" }.map { it.optDouble("amount", 0.0) },
+                                events
+                                    .filter {
+                                        CashLedgerKind.fromWireOrNull(it.text("kind")) == CashLedgerKind.DIVIDEND
+                                    }
+                                    .map { it.optDouble("amount", 0.0) },
                             ),
                             row.currency,
                         ),
                     t("Year realized gain / loss", "Gain / perte realise(e) de l'annee") to
                         cash(
                             sumMoney(
-                                events.filter { it.text("kind") == "sale" }.map { it.optDouble("realizedGain", 0.0) },
+                                events
+                                    .filter { CashLedgerKind.fromWireOrNull(it.text("kind")) == CashLedgerKind.SALE }
+                                    .map { it.optDouble("realizedGain", 0.0) },
                             ),
                             row.currency,
                         ),

@@ -34,6 +34,10 @@ internal fun shareHistoryEntries(
         row.text("ticker") == selected.text("ticker") && row.text("currency") == selected.text("currency")
     val entries: List<ShareHistoryEntry> =
         holdings.filter(::matches).map { ShareHistoryEntry.Purchase(it) } +
-            orders.filter { matches(it) && it.text("status") == "pending" }.map { ShareHistoryEntry.PendingOrder(it) }
+            orders
+                .filter {
+                    matches(it) && ShareOrderStatus.fromWireOrNull(it.text("status")) == ShareOrderStatus.PENDING
+                }
+                .map { ShareHistoryEntry.PendingOrder(it) }
     return entries.sortedByDescending { it.date }
 }

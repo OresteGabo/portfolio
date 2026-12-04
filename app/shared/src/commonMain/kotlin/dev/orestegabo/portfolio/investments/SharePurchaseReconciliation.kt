@@ -10,7 +10,8 @@ internal fun importedSharePurchasesForOrder(order: JsonRecord, holdings: List<Js
                 !purchase.text("id").startsWith("aggregate:") &&
                 purchase.text("contractDocumentId").isNotBlank() &&
                 purchase.text("contractNote").isNotBlank() &&
-                purchase.text("status") in listOf("active", "sold") &&
+                InvestmentStatus.fromWireOrNull(purchase.text("status")) in
+                    listOf(InvestmentStatus.ACTIVE, InvestmentStatus.SOLD) &&
                 calendarDate(purchase.text("tradeDate")) != null &&
                 calendarDate(purchase.text("settlementDate")) != null &&
                 runCatching {

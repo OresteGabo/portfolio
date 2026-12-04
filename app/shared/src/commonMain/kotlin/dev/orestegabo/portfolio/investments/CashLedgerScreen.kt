@@ -15,7 +15,9 @@ import kotlin.uuid.Uuid
 
 @Composable
 fun CashLedgerScreen(model: PortfolioModel) {
-    var kind by remember { mutableStateOf(if (model.ledgerHoldingId != null) "sale" else "deposit") }
+    var kind by remember {
+        mutableStateOf(if (model.ledgerHoldingId != null) CashLedgerKind.SALE else CashLedgerKind.DEPOSIT)
+    }
     var holdingId by remember { mutableStateOf(model.ledgerHoldingId.orEmpty()) }
     var currency by remember { mutableStateOf("RWF") }
     var date by remember { mutableStateOf(Today.toString()) }
@@ -51,7 +53,7 @@ fun CashLedgerScreen(model: PortfolioModel) {
         }
     val lot = lots.firstOrNull { it.text("id") == holdingId }
     LaunchedEffect(holdingId, kind) {
-        if (kind in listOf("sale", "dividend")) lot?.let { currency = it.text("currency") }
+        if (kind.requiresSharePurchase) lot?.let { currency = it.text("currency") }
     }
     val enabled = model.canEditInvestments && model.historyComplete && (model.isGuest || model.ledgerAvailable)
     if (pickingPurchase) {
@@ -95,13 +97,14 @@ fun CashLedgerScreen(model: PortfolioModel) {
                 AppText(displayDate(entry.text("date")))
                 FinancialText(entry.text("ticker"))
                 DetailAmount(
-                    if (entry.text("kind") == "sale") "Net sale proceeds" else "Amount",
+                    if (CashLedgerKind.fromWireOrNull(entry.text("kind")) == CashLedgerKind.SALE) "Net sale proceeds"
+                    else "Amount",
                     entry.optDouble("amount"),
                     entry.text("currency"),
                     prominent = false,
                 )
             }
-            if (entry.text("kind") == "sale")
+            if (CashLedgerKind.fromWireOrNull(entry.text("kind")) == CashLedgerKind.SALE)
                 item {
                     DetailValueRow("Shares sold", formatNumber(entry.optDouble("shares")))
                     DetailValueRow("Sale price per share", money(entry.optDouble("price"), currency))
@@ -192,10 +195,10 @@ fun CashLedgerScreen(model: PortfolioModel) {
                 DetailHeading("Add transaction")
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(
-                            "deposit" to "Deposit",
-                            "withdrawal" to "Withdrawal",
-                            "dividend" to "Dividend",
-                            "sale" to "Share sale",
+                            CashLedgerKind.DEPOSIT to "Deposit",
+                            CashLedgerKind.WITHDRAWAL to "Withdrawal",
+                            CashLedgerKind.DIVIDEND to "Dividend",
+                            CashLedgerKind.SALE to "Share sale",
                         )
                         .forEach { (value, title) ->
                             FilterChip(
@@ -208,22 +211,21 @@ fun CashLedgerScreen(model: PortfolioModel) {
                             )
                         }
                 }
-                if (kind in listOf("sale", "dividend")) {
+                if (kind.requiresSharePurchase) {
                     DetailNote("Choose the purchase this transaction belongs to.")
                     lot?.let { FinancialText("${it.text("ticker")} · ${displayDate(it.text("tradeDate"))}") }
                     OutlinedButton(onClick = { pickingPurchase = true }) { AppText("Choose share purchase") }
                 }
                 Field("Date (YYYY-MM-DD)", date, { date = it })
-                if (kind !in listOf("sale", "dividend"))
-                    Field("Currency", currency, { currency = it.uppercase().take(3) })
-                if (kind == "sale") {
+                if (!kind.requiresSharePurchase) Field("Currency", currency, { currency = it.uppercase().take(3) })
+                if (kind == CashLedgerKind.SALE) {
                     Field("Shares sold", quantity, { quantity = it }, KeyboardType.Decimal)
                     Field("Sale price per share", price, { price = it }, KeyboardType.Decimal)
                     Field("Selling fees", fees, { fees = it }, KeyboardType.Decimal)
                     Field("Sale taxes", tax, { tax = it }, KeyboardType.Decimal)
                 } else
                     Field(
-                        if (kind == "dividend") "Net dividend received" else "Amount",
+                        if (kind == CashLedgerKind.DIVIDEND) "Net dividend received" else "Amount",
                         amount,
                         { amount = it },
                         KeyboardType.Decimal,
@@ -236,7 +238,7 @@ fun CashLedgerScreen(model: PortfolioModel) {
                         try {
                             val raw =
                                 JsonRecord()
-                                    .put("kind", kind)
+                                    .put("kind", kind.wireValue)
                                     .put("date", date)
                                     .put("currency", currency)
                                     .put("note", note)
@@ -244,7 +246,7 @@ fun CashLedgerScreen(model: PortfolioModel) {
                             fun number(value: String) =
                                 value.trim().toDoubleOrNull()?.takeIf { it.isFinite() }
                                     ?: error(localized("Enter valid transaction amounts."))
-                            if (kind == "sale")
+                            if (kind == CashLedgerKind.SALE)
                                 raw.put("shares", number(quantity))
                                     .put("price", number(price))
                                     .put("fees", number(fees))
@@ -266,11 +268,13 @@ fun CashLedgerScreen(model: PortfolioModel) {
         items(displayedEntries, key = { it.text("id") }) { entry ->
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 AppText(
-                    when (entry.text("kind")) {
-                        "deposit" -> "Deposit"
-                        "withdrawal" -> "Withdrawal"
-                        "dividend" -> "Dividend"
-                        else -> "Share sale"
+                    when (CashLedgerKind.fromWireOrNull(entry.text("kind"))) {
+                        CashLedgerKind.DEPOSIT -> "Deposit"
+                        CashLedgerKind.WITHDRAWAL -> "Withdrawal"
+                        CashLedgerKind.DIVIDEND -> "Dividend"
+                        CashLedgerKind.SALE -> "Share sale"
+                        // Preserve the existing label for an older/open record; admission never treats it as a sale.
+                        null -> "Share sale"
                     },
                 )
                 AppText(displayDate(entry.text("date")))
@@ -279,7 +283,7 @@ fun CashLedgerScreen(model: PortfolioModel) {
                         .filter { it.isNotBlank() }
                         .joinToString(" · "),
                 )
-                if (entry.text("kind") == "sale")
+                if (CashLedgerKind.fromWireOrNull(entry.text("kind")) == CashLedgerKind.SALE)
                     DetailValueRow(
                         "Realized gain / loss",
                         money(entry.optDouble("realizedGain"), entry.text("currency")),

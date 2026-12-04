@@ -4,10 +4,20 @@ import kotlin.test.*
 
 class ShareContractReconciliationTest {
     @Test
+    fun unknownSecuritiesNeverBecomeEqualJustBecauseBothCatalogueLookupsFail() {
+        val saved = purchase().put("ticker", "FUTURE").put("isin", "RW-FUTURE-001")
+        assertTrue(sameShareContractSecurity(saved, JsonRecord(saved.toString())))
+        assertFalse(sameShareContractSecurity(saved, JsonRecord(saved.toString()).put("isin", "RW-FUTURE-002")))
+        assertFalse(sameShareContractSecurity(saved, JsonRecord(saved.toString()).put("ticker", "OTHER")))
+        assertFalse(sameShareContractSecurity(saved, JsonRecord(saved.toString()).put("currency", "USD")))
+        assertFalse(sameShareContractSecurity(saved, JsonRecord(saved.toString()).put("currency", "rwf")))
+    }
+
+    @Test
     fun sourceReferenceCaseChangesAreReviewedInsteadOfSilentlyDiscarded() {
         val saved = purchase().put("cdsReference", "REF/a123")
         val incoming = purchase().put("cdsReference", "REF/A123")
-        assertEquals(listOf("cdsReference"), shareContractChangedFields(saved, incoming))
+        assertEquals(listOf(ShareContractField.CDS_REFERENCE), shareContractChangedFields(saved, incoming))
         assertTrue(sameShareContractSecurity(saved, incoming))
     }
 
@@ -39,7 +49,11 @@ class ShareContractReconciliationTest {
                 .put("brokerageCommission", 1719)
                 .put("notes", "")
         assertEquals(
-            listOf("settlementDate", "cdsReference", "brokerageCommission"),
+            listOf(
+                ShareContractField.SETTLEMENT_DATE,
+                ShareContractField.CDS_REFERENCE,
+                ShareContractField.BROKERAGE_COMMISSION,
+            ),
             shareContractChangedFields(saved, changed),
         )
         assertTrue(shareContractChangedFields(saved, purchase()).isEmpty())

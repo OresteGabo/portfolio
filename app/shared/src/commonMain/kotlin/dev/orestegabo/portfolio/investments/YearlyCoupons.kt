@@ -35,18 +35,33 @@ internal fun yearlyCoupons(
     for (purchase in
         purchases
             .filter {
-                it.text("status") in setOf("active", "matured", "sold", "submitted") && it.text("id").isNotBlank()
+                InvestmentStatus.fromWireOrNull(it.text("status")) in
+                    setOf(
+                        InvestmentStatus.ACTIVE,
+                        InvestmentStatus.MATURED,
+                        InvestmentStatus.SOLD,
+                        InvestmentStatus.SUBMITTED,
+                    ) && it.text("id").isNotBlank()
             }
             .distinctBy { it.text("id") }) {
         val bought = calendarDate(purchase.text("purchaseDate"))
         val maturity = calendarDate(purchase.text("maturityDate"))
-        if (bought != null && bought > today && purchase.text("status") != "submitted") continue
+        if (
+            bought != null &&
+                bought > today &&
+                InvestmentStatus.fromWireOrNull(purchase.text("status")) != InvestmentStatus.SUBMITTED
+        )
+            continue
         if (!purchase.text("currency").matches(Regex("[A-Z]{3}"))) {
             incomplete += purchase
             continue
         }
         val evidence =
-            if (!receiptsAvailable || purchase.text("status") == "submitted") emptyMap<LocalDate, JsonRecord>()
+            if (
+                !receiptsAvailable ||
+                    InvestmentStatus.fromWireOrNull(purchase.text("status")) == InvestmentStatus.SUBMITTED
+            )
+                emptyMap<LocalDate, JsonRecord>()
             else
                 receipts
                     .filter {
@@ -60,7 +75,7 @@ internal fun yearlyCoupons(
                     .associateBy { calendarDate(it.text("dueDate"))!! }
         val expected = linkedMapOf<LocalDate, Double>()
         if (
-            purchase.text("status") != "sold" &&
+            InvestmentStatus.fromWireOrNull(purchase.text("status")) != InvestmentStatus.SOLD &&
                 (year == null || bought == null || bought.year <= year) &&
                 (year == null || maturity == null || maturity.year >= year)
         ) {
@@ -71,7 +86,9 @@ internal fun yearlyCoupons(
                 if (dates.isEmpty()) incomplete += purchase
                 for (due in
                     dates.filter {
-                        (year == null || it.year == year) && (purchase.text("status") != "matured" || it <= today)
+                        (year == null || it.year == year) &&
+                            (InvestmentStatus.fromWireOrNull(purchase.text("status")) != InvestmentStatus.MATURED ||
+                                it <= today)
                     }) expected[due] = terms.netCouponPayment()
             }
         }

@@ -96,13 +96,13 @@ private class PortfolioReportWriter(private val data: PortfolioReportData) {
     private fun status(value: String) =
         if (!french) value
         else
-            when (value) {
-                "active" -> "Actif"
-                "submitted" -> "En attente"
-                "sold" -> "Vendu"
-                "matured" -> "Échu"
-                "cancelled" -> "Annulé"
-                else -> value
+            when (InvestmentStatus.fromWireOrNull(value)) {
+                InvestmentStatus.ACTIVE -> "Actif"
+                InvestmentStatus.SUBMITTED -> "En attente"
+                InvestmentStatus.SOLD -> "Vendu"
+                InvestmentStatus.MATURED -> "Échu"
+                InvestmentStatus.CANCELLED -> "Annulé"
+                null -> value
             }
 
     private fun appendOverview() {
@@ -114,7 +114,12 @@ private class PortfolioReportWriter(private val data: PortfolioReportData) {
                 "Tous les achats d'obligations et d'actions enregistrés, les positions actuelles et la progression des objectifs. Les devises sont présentées séparément.",
             ),
         )
-        if (snapshot.shareOrders.isNotEmpty() || snapshot.purchases.any { it.text("status") == "submitted" })
+        if (
+            snapshot.shareOrders.isNotEmpty() ||
+                snapshot.purchases.any {
+                    InvestmentStatus.fromWireOrNull(it.text("status")) == InvestmentStatus.SUBMITTED
+                }
+        )
             pdf.paragraph(
                 t(
                     "Pending requests are included in totals and projections at their recorded amounts. They remain pending until confirmed.",

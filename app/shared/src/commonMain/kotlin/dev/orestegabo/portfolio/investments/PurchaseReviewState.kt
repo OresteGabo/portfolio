@@ -14,7 +14,7 @@ internal class PurchaseReviewState(
         purchaseReviewWithSecurityTerms(purchaseReviewWithPublishedTerms(review, documents), couponTerms)
     val parsed = runCatching { importedPurchaseInput(effectiveReview) }
     val body = parsed.getOrNull()
-    val bond = review.text("kind") == "bond"
+    val bond = review.documentKind == InvestmentDocumentKind.BOND
     val matches = body?.let { input -> purchases.filter { pendingMatchesConfirmation(it, input) } }.orEmpty()
     val selectedId = selection ?: target?.text("id") ?: matches.singleOrNull()?.text("id")
     val selected = purchases.firstOrNull { it.text("id") == selectedId }

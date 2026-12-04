@@ -57,7 +57,8 @@ internal fun investmentActivities(
                 .map {
                     InvestmentActivity(
                         it.text("date"),
-                        if (it.text("kind") == "sale") "Share sale" else "Dividend",
+                        if (CashLedgerKind.fromWireOrNull(it.text("kind")) == CashLedgerKind.SALE) "Share sale"
+                        else "Dividend",
                         money(it.optDouble("amount", 0.0), it.text("currency")),
                     )
                 })

@@ -11,7 +11,11 @@ import androidx.compose.ui.unit.dp
 
 @Composable
 fun PendingConfirmationAction(purchase: JsonRecord, enabled: Boolean, onConfirmed: () -> Unit) {
-    if (purchase.text("status") != "submitted" || !purchase.optBoolean("canConfirmWithoutPdf")) return
+    if (
+        InvestmentStatus.fromWireOrNull(purchase.text("status")) != InvestmentStatus.SUBMITTED ||
+            !purchase.optBoolean("canConfirmWithoutPdf")
+    )
+        return
     val preview = purchase.optJSONObject("manualConfirmation") ?: return
     var review by rememberSaveable(purchase.text("id")) { mutableStateOf(false) }
     Button(onClick = { review = true }, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)) {

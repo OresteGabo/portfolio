@@ -5,13 +5,14 @@ import dev.orestegabo.portfolio.network.PortfolioDataApi
 
 /** Personal allocation evidence for this issuance; an allocation can be smaller than the applied amount. */
 internal fun importedBondPurchasesForPending(pending: JsonRecord, purchases: List<JsonRecord>): List<JsonRecord> =
-    if (pending.text("status") != "submitted") emptyList()
+    if (InvestmentStatus.fromWireOrNull(pending.text("status")) != InvestmentStatus.SUBMITTED) emptyList()
     else
         purchases
             .filter { purchase ->
                 purchase.text("id").isNotBlank() &&
                     purchase.text("id") != pending.text("id") &&
-                    purchase.text("status") in listOf("active", "matured", "sold") &&
+                    InvestmentStatus.fromWireOrNull(purchase.text("status")) in
+                        listOf(InvestmentStatus.ACTIVE, InvestmentStatus.MATURED, InvestmentStatus.SOLD) &&
                     purchase.text("confirmationDocumentId").isNotBlank() &&
                     pending.text("issuer") == "Government of Rwanda" &&
                     purchase.text("issuer") == pending.text("issuer") &&
@@ -70,8 +71,10 @@ internal suspend fun linkImportedBondPurchase(
 ): JsonRecord {
     val purchases = api.request("/api/bonds/purchases").rows("purchases")
     val current =
-        purchases.singleOrNull { it.text("id") == pending.text("id") && it.text("status") == "submitted" }
-            ?: error("This pending bond is no longer available. Refresh your portfolio.")
+        purchases.singleOrNull {
+            it.text("id") == pending.text("id") &&
+                InvestmentStatus.fromWireOrNull(it.text("status")) == InvestmentStatus.SUBMITTED
+        } ?: error("This pending bond is no longer available. Refresh your portfolio.")
     val purchase =
         importedBondPurchasesForPending(current, purchases).singleOrNull { it.text("id") == selected.text("id") }
             ?: error("This confirmation does not match the pending bond or applied amount.")

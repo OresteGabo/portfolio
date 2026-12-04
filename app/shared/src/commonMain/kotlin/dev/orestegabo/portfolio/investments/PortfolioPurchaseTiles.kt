@@ -93,7 +93,7 @@ fun BondPurchaseTile(model: PortfolioModel, purchase: JsonRecord, manage: () -> 
     var expanded by rememberSaveable(purchase.text("id")) { mutableStateOf(false) }
     val actions = LocalNativeActions.current
     var downloading by remember { mutableStateOf<String?>(null) }
-    val pending = purchase.text("status") == "submitted"
+    val pending = InvestmentStatus.fromWireOrNull(purchase.text("status")) == InvestmentStatus.SUBMITTED
     val next = nextDetailCoupon(purchase, model.couponReceipts, Today)
     Surface(
         shape = RoundedCornerShape(22.dp),
@@ -352,7 +352,7 @@ fun BondPurchaseFacts(purchase: JsonRecord) {
 
 @Composable
 fun SharePurchaseTile(holding: JsonRecord, open: () -> Unit) {
-    val pending = holding.text("status") == "pending"
+    val pending = ShareOrderStatus.fromWireOrNull(holding.text("status")) == ShareOrderStatus.PENDING
     val shares =
         if (pending) holding.optDouble("shares") else holding.optDouble("remainingShares", holding.optDouble("shares"))
     val cost =

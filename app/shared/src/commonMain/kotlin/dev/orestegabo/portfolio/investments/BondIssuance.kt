@@ -11,7 +11,10 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 
 fun importedIssuanceInput(review: JsonRecord): JsonRecord {
-    require(review.text("kind") == "bond-issuance" && review.optJSONArray("missingFields")?.length() == 0) {
+    require(
+        review.documentKind == InvestmentDocumentKind.BOND_ISSUANCE &&
+            review.optJSONArray("missingFields")?.length() == 0,
+    ) {
         "Some issuance details could not be read. Choose a clearer BNR market results PDF."
     }
     val p = requireNotNull(review.optJSONObject("fields"))
@@ -74,7 +77,7 @@ fun importedIssuanceInput(review: JsonRecord): JsonRecord {
 fun pendingIssuanceConfirmation(review: JsonRecord, pending: JsonRecord): JsonRecord {
     val issue = importedIssuanceInput(review)
     require(
-        pending.text("status") == "submitted" &&
+        InvestmentStatus.fromWireOrNull(pending.text("status")) == InvestmentStatus.SUBMITTED &&
             pending.text("currency") == "RWF" &&
             pending.text("issuer") == "Government of Rwanda" &&
             pending.text("market") == "primary" &&
@@ -113,7 +116,7 @@ fun pendingIssuanceConfirmation(review: JsonRecord, pending: JsonRecord): JsonRe
 
 /** Fill only unread public terms after an exact security/settlement match; never invent an allocation or price. */
 fun purchaseReviewWithPublishedTerms(review: JsonRecord, documents: List<JsonRecord>): JsonRecord {
-    if (review.text("kind") != "bond") return review
+    if (review.documentKind != InvestmentDocumentKind.BOND) return review
     val original = review.optJSONObject("fields") ?: return review
     if (
         original.text("isin").isBlank() ||
@@ -139,7 +142,10 @@ fun purchaseReviewWithPublishedTerms(review: JsonRecord, documents: List<JsonRec
     if (
         runCatching {
             importedIssuanceInput(
-                JsonRecord().put("kind", "bond-issuance").put("fields", issue).put("missingFields", JsonList()),
+                JsonRecord()
+                    .put("kind", InvestmentDocumentKind.BOND_ISSUANCE.wireValue)
+                    .put("fields", issue)
+                    .put("missingFields", JsonList()),
             )
         }
             .isFailure
@@ -177,7 +183,7 @@ fun purchaseReviewWithPublishedTerms(review: JsonRecord, documents: List<JsonRec
 
 /** Fill missing security facts only; private acquisition prices, fees and allocations are never inputs. */
 internal fun purchaseReviewWithSecurityTerms(review: JsonRecord, terms: List<JsonRecord>): JsonRecord {
-    if (review.text("kind") != "bond") return review
+    if (review.documentKind != InvestmentDocumentKind.BOND) return review
     val original = review.optJSONObject("fields") ?: return review
     if (
         original.text("issuer") != "Government of Rwanda" ||

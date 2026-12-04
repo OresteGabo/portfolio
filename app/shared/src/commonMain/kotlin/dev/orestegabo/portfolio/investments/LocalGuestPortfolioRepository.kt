@@ -298,8 +298,12 @@ class LocalGuestPortfolioRepository(
         val refs = old?.optJSONArray("documentIds")?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty()
         // Attaching evidence must not replace existing notes, tax choices or other saved metadata.
         val record = old?.let { JsonRecord(it.toString()) } ?: normalized
-        if (type == GuestPdfKind.BOND && old?.text("status") == "submitted" && normalized.text("status") == "active") {
-            record.put("status", "active")
+        if (
+            type == GuestPdfKind.BOND &&
+                InvestmentStatus.fromWireOrNull(old?.text("status")) == InvestmentStatus.SUBMITTED &&
+                InvestmentStatus.fromWireOrNull(normalized.text("status")) == InvestmentStatus.ACTIVE
+        ) {
+            record.put("status", InvestmentStatus.ACTIVE.wireValue)
         }
         record.put("documentIds", JsonList((refs + documentId).distinct()))
         upsert(root, type.collection, type.recordKind, record, targetId)
@@ -351,7 +355,8 @@ class LocalGuestPortfolioRepository(
         val bond = root.rows("purchases").singleOrNull { it.text("id") == purchaseId } ?: error("Bond not found.")
         val date = requireNotNull(calendarDate(dueDate)) { "Invalid coupon date." }
         require(
-            bond.text("status") in listOf("active", "matured") &&
+            InvestmentStatus.fromWireOrNull(bond.text("status")) in
+                listOf(InvestmentStatus.ACTIVE, InvestmentStatus.MATURED) &&
                 date <= today() &&
                 date in couponSchedule(requireNotNull(bond.terms())),
         ) {

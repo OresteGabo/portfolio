@@ -36,7 +36,7 @@ fun pendingBondInput(issue: JsonRecord, amount: Double, recorded: LocalDate): Js
         .put("broker", "")
         .put("accountReference", "")
         .put("sourceUrl", "")
-        .put("status", "submitted")
+        .put("status", InvestmentStatus.SUBMITTED.wireValue)
         .put(
             "notes",
             "Pending application. Allocation, executed price and coupon are unconfirmed; stored price is provisional.",
@@ -44,7 +44,7 @@ fun pendingBondInput(issue: JsonRecord, amount: Double, recorded: LocalDate): Js
 }
 
 fun needsPersonalConfirmation(purchase: JsonRecord) =
-    purchase.text("status") == "submitted" ||
+    InvestmentStatus.fromWireOrNull(purchase.text("status")) == InvestmentStatus.SUBMITTED ||
         purchase.text("confirmationMethod") == "manual" && purchase.text("confirmationDocumentId").isBlank()
 
 fun pendingMatchesConfirmation(pending: JsonRecord, confirmed: JsonRecord): Boolean =
@@ -77,7 +77,7 @@ fun importedPurchaseInput(review: JsonRecord): JsonRecord {
     }
     val body =
         JsonRecord(requireNotNull(review.optJSONObject("fields")) { "No purchase details were found." }.toString())
-    if (review.text("kind") == "bond") {
+    if (review.documentKind == InvestmentDocumentKind.BOND) {
         require(
             body.text("issuer") == "Government of Rwanda" &&
                 body.text("bondName").isNotBlank() &&
@@ -112,9 +112,9 @@ fun importedPurchaseInput(review: JsonRecord): JsonRecord {
         listOf("accruedInterestPaid", "feesPaid").forEach { if (!body.has(it)) body.put(it, 0) }
         body.put("notes", "").put("sourceUrl", "").put("accountReference", "")
     } else {
-        require(review.text("kind") == "equity") { "Unsupported purchase document." }
+        require(review.documentKind == InvestmentDocumentKind.EQUITY) { "Unsupported purchase document." }
     }
-    return body.put("status", "active")
+    return body.put("status", InvestmentStatus.ACTIVE.wireValue)
 }
 
 /** Keep the recorded commission once; the PDF supplies the final allocation and terms. */
@@ -141,7 +141,7 @@ internal fun calendarBondName(issue: JsonRecord): String = issue.text("bondName"
 internal fun pendingBondDisplayName(purchase: JsonRecord, calendar: List<JsonRecord>): String {
     val saved = purchase.text("bondName")
     if (
-        purchase.text("status") != "submitted" ||
+        InvestmentStatus.fromWireOrNull(purchase.text("status")) != InvestmentStatus.SUBMITTED ||
             purchase.text("issuer") != "Government of Rwanda" ||
             purchase.text("currency") != "RWF"
     )

@@ -36,7 +36,8 @@ class ImportHistoryCodecTest {
 
     @Test
     fun allStatesAndDocumentKindsKeepTheirRecoverySemantics() {
-        for (state in ImportState.entries) for (kind in listOf("bond", "equity", "statement", "bond-issuance")) {
+        for (state in ImportState.entries) for (kind in
+            listOf("bond", "equity", "statement", "bond-issuance", "bond-application")) {
             val restored =
                 decodeImportHistory(encodeImportHistory(listOf(receipt().copy(state = state, kind = kind)))).single()
             assertEquals(
@@ -46,6 +47,31 @@ class ImportHistoryCodecTest {
                 restored.state,
             )
             assertEquals(kind, restored.kind)
+        }
+    }
+
+    @Test
+    fun documentKindsKeepTheirWireSpellingAndUnknownKindsKeepTheExistingBlankFallback() {
+        for (kind in
+            listOf(
+                "bond",
+                "equity",
+                "statement",
+                "bond-issuance",
+                "bond-application",
+                "unknown",
+                "BOND",
+                " bond ",
+                "",
+            )) {
+            val source = receipt().copy(kind = kind)
+            assertEquals(kind, source.json().text("kind"))
+            val restored = decodeImportHistory(encodeImportHistory(listOf(source))).single()
+            val known = kind in listOf("bond", "equity", "statement", "bond-issuance", "bond-application")
+            assertEquals(InvestmentDocumentKind.fromWireOrNull(kind), source.documentKind)
+            assertEquals(if (known) kind else "", restored.kind)
+            assertEquals(source.documentKind, restored.documentKind)
+            assertEquals(if (known) kind else "", restored.json().text("kind"))
         }
     }
 

@@ -10,7 +10,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 
 internal fun applicationFormIssue(review: JsonRecord, calendar: List<JsonRecord>): JsonRecord? {
-    if (review.text("kind") != "bond-application") return null
+    if (review.documentKind != InvestmentDocumentKind.BOND_APPLICATION) return null
     val fields = review.optJSONObject("fields") ?: return null
     return calendar.singleOrNull {
         it.text("closingBookDate") == fields.text("issuanceDate") &&

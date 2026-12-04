@@ -19,22 +19,26 @@ internal fun ConversationReview(
     entry: ImportReceipt,
     done: () -> Unit,
 ) {
+    val kind = review.documentKind
     val related =
         entry.targetId.takeIf(String::isNotBlank)?.let { id ->
             model.purchases.firstOrNull { it.text("id") == id } ?: target?.takeIf { it.text("id") == id }
         }
-    if (!model.isGuest && review.text("kind") in listOf("bond", "equity", "statement")) {
+    if (
+        !model.isGuest &&
+            kind in listOf(InvestmentDocumentKind.BOND, InvestmentDocumentKind.EQUITY, InvestmentDocumentKind.STATEMENT)
+    ) {
         AppText(
             "Saving stores the PDF and extracted details on the server for your account.",
             style = MaterialTheme.typography.bodySmall,
         )
     }
-    when (review.text("kind")) {
-        "bond",
-        "equity" -> PurchaseConversationReview(model, review, related, entry, done)
-        "bond-application" -> ApplicationFormConversationReview(model, review, entry, done)
-        "bond-issuance" -> IssuanceConversationReview(model, review, related, entry, done)
-        "statement" -> {
+    when (kind) {
+        InvestmentDocumentKind.BOND,
+        InvestmentDocumentKind.EQUITY -> PurchaseConversationReview(model, review, related, entry, done)
+        InvestmentDocumentKind.BOND_APPLICATION -> ApplicationFormConversationReview(model, review, entry, done)
+        InvestmentDocumentKind.BOND_ISSUANCE -> IssuanceConversationReview(model, review, related, entry, done)
+        InvestmentDocumentKind.STATEMENT -> {
             AppText("BK Capital statement", fontWeight = FontWeight.SemiBold)
             AppText(
                 "${displayDate(review.text("fromDate"))} – ${displayDate(review.text("toDate"))}",
@@ -110,7 +114,7 @@ private fun PurchaseConversationReview(
         }
         return
     }
-    if (review.text("kind") == "equity" && !model.isGuest) {
+    if (review.documentKind == InvestmentDocumentKind.EQUITY && !model.isGuest) {
         ShareContractConversationReview(model, review, entry, done)
         return
     }

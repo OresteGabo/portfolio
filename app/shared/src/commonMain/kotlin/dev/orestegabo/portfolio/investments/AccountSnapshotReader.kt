@@ -42,7 +42,10 @@ internal class AccountSnapshotReader(
         val overview = readCompactOverview()
         val investments = readInvestments(overview)
         val allPurchases = readPurchasesForPendingBonds(overview, investments.purchases)
-        val pendingBonds = (allPurchases ?: portfolio.purchases).filter { it.text("status") == "submitted" }
+        val pendingBonds =
+            (allPurchases ?: portfolio.purchases).filter {
+                InvestmentStatus.fromWireOrNull(it.text("status")) == InvestmentStatus.SUBMITTED
+            }
         val documents =
             if (deferSupplementary) {
                 portfolio.documents

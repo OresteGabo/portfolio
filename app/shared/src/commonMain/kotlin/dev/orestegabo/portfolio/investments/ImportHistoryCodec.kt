@@ -52,10 +52,7 @@ internal fun decodeImportHistory(raw: String?): List<ImportReceipt> = runCatchin
                     if (state in listOf(ImportState.READING, ImportState.REVIEW, ImportState.SAVING))
                         ImportState.INTERRUPTED
                     else state,
-                    kind =
-                        row.text("kind")
-                            .takeIf { it in listOf("bond", "equity", "statement", "bond-issuance", "bond-application") }
-                            .orEmpty(),
+                    kind = row.documentKind?.wireValue.orEmpty(),
                     digest = row.text("digest").takeIf { it.matches(Regex("[a-f0-9]{64}")) }.orEmpty(),
                     documentId = row.text("documentId").take(120),
                     purchaseId = row.text("purchaseId").take(120),

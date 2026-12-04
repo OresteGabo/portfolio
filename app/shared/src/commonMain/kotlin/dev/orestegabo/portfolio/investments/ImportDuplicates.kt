@@ -8,11 +8,12 @@ internal fun duplicatePdfCandidate(document: JsonRecord, review: JsonRecord, fil
     val fields = review.optJSONObject("fields") ?: review
     val category = document.text("category").lowercase()
     val compatible =
-        when (review.text("kind")) {
-            "statement" -> category.contains("statement")
-            "equity" -> category.contains("share") || category.contains("contract") || category.contains("equity")
-            "bond-issuance" -> category.contains("issuance")
-            "bond" -> category.contains("bond") && !category.contains("issuance")
+        when (review.documentKind) {
+            InvestmentDocumentKind.STATEMENT -> category.contains("statement")
+            InvestmentDocumentKind.EQUITY ->
+                category.contains("share") || category.contains("contract") || category.contains("equity")
+            InvestmentDocumentKind.BOND_ISSUANCE -> category.contains("issuance")
+            InvestmentDocumentKind.BOND -> category.contains("bond") && !category.contains("issuance")
             else -> false
         }
     if (!compatible) return false
@@ -35,22 +36,26 @@ internal fun completedImportPurchase(
 ): JsonRecord? {
     val id = document.text("id")
     if (id.isBlank()) return null
-    val kind = review.text("kind")
-    val input = if (kind == "equity") runCatching { importedPurchaseInput(review) }.getOrNull() else null
+    val kind = review.documentKind
+    val input =
+        if (kind == InvestmentDocumentKind.EQUITY) runCatching { importedPurchaseInput(review) }.getOrNull() else null
     return records.singleOrNull { record ->
         val status = record.text("status").lowercase()
         if (
-            (kind != "equity" && status.isBlank()) ||
-                status in listOf("submitted", "pending", "cancelled", "canceled", "rejected") ||
+            (kind != InvestmentDocumentKind.EQUITY && status.isBlank()) ||
+                InvestmentStatus.fromWireOrNull(status) in
+                    listOf(InvestmentStatus.SUBMITTED, InvestmentStatus.CANCELLED) ||
+                ShareOrderStatus.fromWireOrNull(status) == ShareOrderStatus.PENDING ||
+                status in listOf("canceled", "rejected") ||
                 !targetId.isNullOrBlank() && record.text("id") != targetId
         )
             false
         else
             when (kind) {
-                "bond" -> record.text("confirmationDocumentId") == id
-                "bond-issuance" ->
+                InvestmentDocumentKind.BOND -> record.text("confirmationDocumentId") == id
+                InvestmentDocumentKind.BOND_ISSUANCE ->
                     record.text("issuanceDocumentId") == id && record.text("confirmationMethod") == "manual"
-                "equity" ->
+                InvestmentDocumentKind.EQUITY ->
                     record.text("contractDocumentId") == id &&
                         input != null &&
                         input.text("contractNote").isNotBlank() &&
@@ -78,7 +83,7 @@ internal fun firstImportAddedTime(document: JsonRecord?, history: List<ImportRec
 
 /** A public auction is identified by its security and settlement, not by PDF encoding or uploader. */
 internal fun sharedIssuanceDocument(review: JsonRecord, documents: List<JsonRecord>): JsonRecord? {
-    if (review.text("kind") != "bond-issuance") return null
+    if (review.documentKind != InvestmentDocumentKind.BOND_ISSUANCE) return null
     val incoming = runCatching { importedIssuanceInput(review) }.getOrNull() ?: return null
     fun security(p: JsonRecord) = p.text("isin").uppercase().filterNot(Char::isWhitespace).removeSuffix("/MN")
     val candidates = documents.filter { doc ->
@@ -117,7 +122,7 @@ internal fun sharedIssuanceDocument(review: JsonRecord, documents: List<JsonReco
 internal fun legacyBondEvidenceTarget(input: JsonRecord, records: List<JsonRecord>): JsonRecord? =
     records
         .filter { saved ->
-            saved.text("status") == "active" &&
+            InvestmentStatus.fromWireOrNull(saved.text("status")) == InvestmentStatus.ACTIVE &&
                 saved.text("confirmationMethod").isBlank() &&
                 saved.text("confirmationDocumentId").isBlank() &&
                 saved.text("isin").isNotBlank() &&

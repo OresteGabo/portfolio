@@ -64,10 +64,10 @@ import kotlinx.datetime.LocalDate
 
 enum class BondStatus(val value: String, val label: String) {
     ALL("all", "All"),
-    ACTIVE("active", "Active"),
-    SUBMITTED("submitted", "Submitted"),
-    SOLD("sold", "Sold"),
-    MATURED("matured", "Matured");
+    ACTIVE(InvestmentStatus.ACTIVE.wireValue, "Active"),
+    SUBMITTED(InvestmentStatus.SUBMITTED.wireValue, "Submitted"),
+    SOLD(InvestmentStatus.SOLD.wireValue, "Sold"),
+    MATURED(InvestmentStatus.MATURED.wireValue, "Matured");
 
     override fun toString(): String = label
 }

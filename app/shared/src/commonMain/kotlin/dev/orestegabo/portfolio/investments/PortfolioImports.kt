@@ -1,6 +1,8 @@
 package dev.orestegabo.portfolio.investments
 
 import androidx.compose.runtime.*
+import dev.orestegabo.portfolio.features.documents.StatementItemState
+import dev.orestegabo.portfolio.features.documents.statementItemState
 import dev.orestegabo.portfolio.network.ApiException
 import dev.orestegabo.portfolio.network.PortfolioDataApi
 import kotlinx.coroutines.CancellationException
@@ -108,9 +110,10 @@ internal class PortfolioImports(
             .forEach { entry ->
                 val purchase =
                     portfolio.purchases.firstOrNull {
-                        it.text("status") != "submitted" &&
-                            (entry.kind == "bond" && it.text("confirmationDocumentId") == entry.documentId ||
-                                entry.kind == "bond-issuance" &&
+                        InvestmentStatus.fromWireOrNull(it.text("status")) != InvestmentStatus.SUBMITTED &&
+                            (entry.documentKind == InvestmentDocumentKind.BOND &&
+                                it.text("confirmationDocumentId") == entry.documentId ||
+                                entry.documentKind == InvestmentDocumentKind.BOND_ISSUANCE &&
                                     entry.targetId.isNotBlank() &&
                                     it.text("id") == entry.targetId &&
                                     it.text("issuanceDocumentId") == entry.documentId &&
@@ -126,7 +129,7 @@ internal class PortfolioImports(
                         )
                     }
                 else if (
-                    entry.kind == "bond-issuance" &&
+                    entry.documentKind == InvestmentDocumentKind.BOND_ISSUANCE &&
                         entry.targetId.isBlank() &&
                         portfolio.documents.any { it.text("id") == entry.documentId }
                 )
@@ -209,16 +212,17 @@ internal class PortfolioImports(
                     },
                 )
                 ?.let { review ->
-                    require(review.text("kind") != "bond-issuance" || canPublishPublicData) {
+                    val kind = review.documentKind
+                    require(kind != InvestmentDocumentKind.BOND_ISSUANCE || canPublishPublicData) {
                         PUBLIC_DATA_PERMISSION_ERROR
                     }
-                    if (review.text("kind") == "statement") {
+                    if (kind == InvestmentDocumentKind.STATEMENT) {
                         retryBondOnly = false
                         retryStatement = null
                         updateImport { it.copy(targetId = "", statementId = "") }
                     }
                     if (targetPurchaseId?.startsWith("share-order:") == true) {
-                        require(review.text("kind") == "equity") {
+                        require(kind == InvestmentDocumentKind.EQUITY) {
                             "Choose the share purchase contract for this order."
                         }
                         val order =
@@ -232,12 +236,12 @@ internal class PortfolioImports(
                     updateImport { it.copy(kind = review.text("kind")) }
                     pdfImportProgress = PdfImportProgress(PdfImportStage.CHECKING)
                     val existing = findExistingImportPdf(review)
-                    if (review.text("kind") == "equity") {
+                    if (kind == InvestmentDocumentKind.EQUITY) {
                         // Corrections and changed references must be reviewed against current owned purchases.
                         val holdings = api.request("/api/bonds/equities").rows("holdings")
                         portfolio = portfolio.copy(holdings = holdings)
                     }
-                    val importTarget = targetPurchaseId.takeUnless { review.text("kind") == "statement" }
+                    val importTarget = targetPurchaseId.takeUnless { kind == InvestmentDocumentKind.STATEMENT }
                     val alreadySaved =
                         review.text("pendingOrderId").isBlank() &&
                             existing != null &&
@@ -312,19 +316,20 @@ internal class PortfolioImports(
         targetId: String? = null,
     ): Boolean {
         val id = document.text("id")
-        val kind = review.text("kind")
+        val rawKind = review.text("kind")
+        val kind = review.documentKind
         val prior = importHistory.firstOrNull {
-            it.documentId == id && it.kind == kind && it.state == ImportState.SAVED
+            it.documentId == id && it.kind == rawKind && it.state == ImportState.SAVED
         }
         val records =
             try {
                 when (kind) {
-                    "bond",
-                    "bond-issuance" ->
+                    InvestmentDocumentKind.BOND,
+                    InvestmentDocumentKind.BOND_ISSUANCE ->
                         api.request("/api/bonds/purchases").rows("purchases").also {
                             portfolio = portfolio.copy(purchases = it)
                         }
-                    "equity" ->
+                    InvestmentDocumentKind.EQUITY ->
                         api.request("/api/bonds/equities").rows("holdings").also {
                             portfolio = portfolio.copy(holdings = it)
                         }
@@ -338,7 +343,7 @@ internal class PortfolioImports(
             }
         val purchase = completedImportPurchase(document, review, records, targetId)
         val statementRows =
-            if (kind == "statement")
+            if (kind == InvestmentDocumentKind.STATEMENT)
                 try {
                     api.request("/api/bonds/statement-items?documentId=$id").rows("items").filter { row ->
                         row.rows("sources").any { it.text("documentId") == id }
@@ -352,18 +357,18 @@ internal class PortfolioImports(
         val outcome =
             when {
                 purchase != null -> ImportOutcome.PURCHASE
-                kind == "bond-issuance" &&
+                kind == InvestmentDocumentKind.BOND_ISSUANCE &&
                     targetId.isNullOrBlank() &&
                     (document.has("issuance") || prior?.outcome == ImportOutcome.ISSUANCE) -> ImportOutcome.ISSUANCE
-                kind == "statement" && (statementRows.isNotEmpty() || prior?.outcome == ImportOutcome.STATEMENT) ->
-                    ImportOutcome.STATEMENT
+                kind == InvestmentDocumentKind.STATEMENT &&
+                    (statementRows.isNotEmpty() || prior?.outcome == ImportOutcome.STATEMENT) -> ImportOutcome.STATEMENT
                 else -> null
             }
-        if ((requireComplete || kind == "statement") && outcome == null) return false
+        if ((requireComplete || kind == InvestmentDocumentKind.STATEMENT) && outcome == null) return false
         updateImport {
             it.copy(
                 state = ImportState.EXISTS,
-                kind = kind,
+                kind = rawKind,
                 error = "",
                 documentId = id,
                 purchaseId = purchase?.text("id").orEmpty(),
@@ -371,12 +376,16 @@ internal class PortfolioImports(
                 recorded =
                     if (outcome == ImportOutcome.STATEMENT)
                         if (statementRows.isEmpty()) prior?.recorded ?: 0
-                        else statementRows.count { it.text("state") == "recorded" }
+                        else statementRows.count { it.statementItemState == StatementItemState.RECORDED }
                     else 0,
                 missing =
                     if (outcome == ImportOutcome.STATEMENT)
                         if (statementRows.isEmpty()) prior?.missing ?: 0
-                        else statementRows.count { it.text("state") in listOf("missing", "review-required") }
+                        else
+                            statementRows.count {
+                                it.statementItemState in
+                                    listOf(StatementItemState.MISSING, StatementItemState.REVIEW_REQUIRED)
+                            }
                     else 0,
             )
         }
@@ -479,7 +488,7 @@ internal class PortfolioImports(
         }
         if (expectedShare != null) {
             require(
-                review.text("kind") == "equity" &&
+                review.documentKind == InvestmentDocumentKind.EQUITY &&
                     id == expectedShare.text("id") &&
                     !id.isNullOrBlank() &&
                     id.matches(Regex("[A-Za-z0-9_-]{1,160}")) &&
@@ -510,7 +519,7 @@ internal class PortfolioImports(
                 checkExistingBeforeSave(review, completed, targetId = id)
         )
             return@action
-        val bond = review.text("kind") == "bond"
+        val bond = review.documentKind == InvestmentDocumentKind.BOND
         val reusingDocument = uploadedDocument != null
         try {
             if (uploadedDocument == null) {
@@ -538,7 +547,9 @@ internal class PortfolioImports(
     }
 
     internal fun saveImportedStatement(review: JsonRecord, completed: () -> Unit) = host.action {
-        require(importedReview === review && importedPdf != null && review.text("kind") == "statement") {
+        require(
+            importedReview === review && importedPdf != null && review.documentKind == InvestmentDocumentKind.STATEMENT,
+        ) {
             "Choose the PDF again before saving."
         }
         val rows =
@@ -575,8 +586,11 @@ internal class PortfolioImports(
             require(checked.isNotEmpty()) { "Statement results could not be verified. Try again." }
             finishImport(
                 ImportOutcome.STATEMENT,
-                recorded = checked.count { it.text("state") == "recorded" },
-                missing = checked.count { it.text("state") in listOf("missing", "review-required") },
+                recorded = checked.count { it.statementItemState == StatementItemState.RECORDED },
+                missing =
+                    checked.count {
+                        it.statementItemState in listOf(StatementItemState.MISSING, StatementItemState.REVIEW_REQUIRED)
+                    },
             )
             discardImportedPdf(review)
             completed()
@@ -688,7 +702,7 @@ internal class PortfolioImports(
                     "This PDF does not match the pending bond or applied amount."
                 }
                 // A retry after a lost success response must not apply the purchase twice.
-                if (current.text("status") == "active") {
+                if (InvestmentStatus.fromWireOrNull(current.text("status")) == InvestmentStatus.ACTIVE) {
                     require(
                         current.text("confirmationMethod") == "manual" &&
                             listOf("faceValue", "feesPaid", "pricePercent", "couponRate").all {
