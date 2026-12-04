@@ -54,6 +54,8 @@ internal class UiQualityPortfolioFixture(
                     .put("settlementDate", "2000-01-01")
             }
     val confirmedOrders = java.util.concurrent.CopyOnWriteArrayList<String>()
+    var shareConfirmationFailure = false
+    val shareConfirmationCalls = java.util.concurrent.atomic.AtomicInteger()
     val uploadedContracts = java.util.concurrent.atomic.AtomicInteger()
     val createdSharePurchases = java.util.concurrent.atomic.AtomicInteger()
     val requestedDocuments = java.util.concurrent.CopyOnWriteArrayList<String>()
@@ -153,6 +155,8 @@ internal class UiQualityPortfolioFixture(
                 request.url.encodedPath.endsWith("/share-orders") ->
                     JsonRecord().put("orders", JsonList(orders)).toString()
                 request.url.encodedPath.endsWith("/confirm") && request.url.encodedPath.contains("/share-orders/") -> {
+                    shareConfirmationCalls.incrementAndGet()
+                    if (shareConfirmationFailure) return@MockEngine respond("{}", HttpStatusCode.ServiceUnavailable)
                     val orderId = request.url.encodedPath.substringAfter("/share-orders/").substringBefore('/')
                     val payload =
                         JsonRecord((request.body as OutgoingContent.ByteArrayContent).bytes().decodeToString())

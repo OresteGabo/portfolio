@@ -9,9 +9,9 @@ class FrenchStringsContractTest {
     fun completeOrderedCatalogueKeepsItsEstablishedValuesAndTemplatePriority() {
         val orderedPairs = frenchStrings.entries.map { (source, translation) -> listOf(source, translation) }
         val fingerprint = importPdfDigest(JsonList(orderedPairs).toString().encodeToByteArray())
-        assertEquals(2112, orderedPairs.size)
+        assertEquals(2136, orderedPairs.size)
         // Freeze before removing overwritten declarations; update only for reviewed translation changes.
-        assertEquals("6676c7006bf2150ad543d406b13d91985dfe5bd61daf44e445f34cf6aa28656c", fingerprint)
+        assertEquals("fb8e10139473e80426d669dfc39600ad6dfccb6380e69fe835d74271fdba85d3", fingerprint)
     }
 
     @Test

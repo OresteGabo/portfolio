@@ -54,12 +54,7 @@ internal fun completedImportPurchase(
                     record.text("contractDocumentId") == id &&
                         input != null &&
                         input.text("contractNote").isNotBlank() &&
-                        listOf("contractNote", "ticker", "tradeDate", "broker").all {
-                            input.text(it).equals(record.text(it), true)
-                        } &&
-                        listOf("shares", "pricePerShare", "netAmountPayable").all {
-                            input.optDouble(it) == record.optDouble(it)
-                        }
+                        shareContractChangedFields(record, input).isEmpty()
                 else -> false
             }
     }

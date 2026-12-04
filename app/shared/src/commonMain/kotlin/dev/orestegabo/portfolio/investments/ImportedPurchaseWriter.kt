@@ -19,11 +19,18 @@ internal class ImportedPurchaseWriter(
         reusingDocument: Boolean,
         pendingOrderId: String,
     ): String {
-        require(bond || !reusingDocument || purchase.text("contractNote").isNotBlank()) {
+        require(
+            bond ||
+                id != null ||
+                !reusingDocument ||
+                purchase.text("contractNote").isNotBlank() ||
+                purchase.text("tradeReportId").isNotBlank(),
+        ) {
             "This import may already be saved. Check your portfolio before trying again."
         }
         // The lookup uses the evidence at admission. A write still reads the owner's current evidence after suspension.
         val storedDocument = documentId().orEmpty()
+        if (!bond && id != null) return correctSharePurchase(review, purchase, id, storedDocument)
         val existing = existingPurchase(purchase, id, bond, storedDocument)
         requireConsistentPurchase(existing, purchase, bond)
         val response = writePurchase(review, purchase, id, bond, pendingOrderId, existing)
@@ -42,11 +49,11 @@ internal class ImportedPurchaseWriter(
                 currentApi().request("/api/bonds/purchases").rows("purchases").filter {
                     it.text("confirmationDocumentId") == storedDocument && it.text("status") != "submitted"
                 }
-            else if (!bond && purchase.text("contractNote").isNotBlank())
+            else if (
+                !bond && (purchase.text("contractNote").isNotBlank() || purchase.text("tradeReportId").isNotBlank())
+            )
                 currentApi().request("/api/bonds/equities").rows("holdings").filter {
-                    it.text("contractNote") == purchase.text("contractNote") &&
-                        it.text("ticker") == purchase.text("ticker") &&
-                        it.text("tradeDate") == purchase.text("tradeDate")
+                    sameShareContractReference(it, purchase)
                 }
             else emptyList()
         require(matches.size <= 1) {
@@ -57,15 +64,49 @@ internal class ImportedPurchaseWriter(
 
     private fun requireConsistentPurchase(existing: JsonRecord?, purchase: JsonRecord, bond: Boolean) {
         require(
-            bond ||
-                existing == null ||
-                existing.text("broker").equals(purchase.text("broker"), true) &&
-                    listOf("shares", "pricePerShare", "netAmountPayable").all {
-                        existing.optDouble(it) == purchase.optDouble(it)
-                    },
+            bond || existing == null || shareContractChangedFields(existing, purchase).isEmpty(),
         ) {
             "The saved purchase differs from this PDF. Review your portfolio before importing again."
         }
+    }
+
+    private suspend fun correctSharePurchase(
+        review: JsonRecord,
+        purchase: JsonRecord,
+        id: String,
+        storedDocument: String,
+    ): String {
+        val expected = review.optJSONObject("shareCorrectionExpected")
+        require(expected != null && expected.text("id") == id && sameShareContractSecurity(expected, purchase)) {
+            "Review the saved purchase before updating it."
+        }
+        val current =
+            currentApi().request("/api/bonds/equities").rows("holdings").singleOrNull { it.text("id") == id }
+                ?: error("This purchase is no longer available. Refresh your portfolio.")
+        // A lost response is a retry, not permission to overwrite a newer edit.
+        if (
+            shareContractChangedFields(current, purchase).isEmpty() &&
+                current.text("contractDocumentId") == storedDocument
+        )
+            return id
+        require(
+            shareContractChangedFields(current, expected).isEmpty() &&
+                current.text("contractDocumentId") == expected.text("contractDocumentId"),
+        ) {
+            "This purchase changed. Review its contract again before updating."
+        }
+        val response =
+            currentApi()
+                .request(
+                    "/api/bonds/equities/$id",
+                    "PUT",
+                    JsonRecord()
+                        .put("confirmed", true)
+                        .put("expected", expected)
+                        .put("purchase", JsonRecord(purchase.toString()).put("contractDocumentId", storedDocument)),
+                )
+        return response.optJSONObject("holding")?.text("id")?.takeIf(String::isNotBlank)
+            ?: error("The purchase update could not be verified. Refresh before trying again.")
     }
 
     private suspend fun writePurchase(

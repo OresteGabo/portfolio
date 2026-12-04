@@ -1646,6 +1646,16 @@ class PortfolioModel(
     fun saveImportedPurchase(review: JsonRecord, purchase: JsonRecord, id: String?, completed: () -> Unit) =
         imports.saveImportedPurchase(review, purchase, id, completed)
 
+    internal fun correctImportedSharePurchase(
+        review: JsonRecord,
+        purchase: JsonRecord,
+        expected: JsonRecord,
+        completed: () -> Unit,
+    ) = imports.saveImportedPurchase(review, purchase, expected.text("id"), completed, expectedShare = expected)
+
+    internal fun saveSeparateImportedSharePurchase(review: JsonRecord, purchase: JsonRecord, completed: () -> Unit) =
+        imports.saveImportedPurchase(review, purchase, null, completed, clearShareOrderSelection = true)
+
     internal fun confirmImportedShareOrder(review: JsonRecord, orderId: String, completed: () -> Unit) =
         imports.saveImportedPurchase(
             review,

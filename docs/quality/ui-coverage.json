@@ -221,6 +221,21 @@
       "flow": "calendar temporary purchase remains available with a selected bond when the saved form has no parsed bid terms",
       "class": "CalendarApplicationFormTest",
       "method": "calendarTemporaryPurchaseAutomaticallySelectsBondWithoutParsedFormTerms"
+    },
+    {
+      "flow": "revised share-contract review in both themes and enlarged text, required explicit original/separate choice, old/new price and settlement comparison, retained saved values before submission and hidden financial semantics",
+      "class": "ShareContractReviewUiTest",
+      "method": "revisedContractNeedsAnExplicitChoiceAndKeepsOldAndNewValuesPrivate"
+    },
+    {
+      "flow": "cross-year share execution at a changed actual price, unselected pending/new choices, no automatic writes, explicit confirmation with one holding and actual contract values",
+      "class": "ShareContractReviewUiTest",
+      "method": "changedPriceAcrossYearBoundaryRequiresChoiceAndConfirmsOnlyTheChosenOrder"
+    },
+    {
+      "flow": "failed generic share-order confirmation retains editable pending/separate choices; choosing separate reuses its uploaded PDF without repeating confirmation or removing the pending record",
+      "class": "ShareContractReviewUiTest",
+      "method": "failedGenericConfirmationKeepsChoicesAndCanSaveASeparatePurchaseInstead"
     }
   ]
 }

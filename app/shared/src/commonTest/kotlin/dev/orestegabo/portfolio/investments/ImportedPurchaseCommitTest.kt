@@ -125,6 +125,132 @@ class ImportedPurchaseCommitTest {
     private fun review(fields: JsonRecord = purchase()) =
         JsonRecord().put("kind", "equity").put("fields", fields).put("missingFields", JsonList())
 
+    private fun correctablePurchase() =
+        purchase()
+            .put("isin", "RW000A1JCYA5")
+            .put("exchange", "RSE")
+            .put("settlementDate", "2026-11-20")
+            .put("brokerageCommission", 10800)
+
+    @Test
+    fun revisedContractUpdatesChosenHoldingAndSendsReviewedSnapshotWithoutDeletingEvidence() = runTest {
+        val f = Fixture(this)
+        val saved =
+            correctablePurchase().put("id", "existing").put("contractDocumentId", "old-pdf").put("notes", "Keep notes")
+        val body = correctablePurchase().put("settlementDate", "2026-11-23").put("brokerageCommission", 10799.99)
+        val review = review(body)
+        f.holdings = listOf(saved)
+        f.select(review)
+        advanceUntilIdle()
+        f.writeResponse = JsonRecord().put("holding", JsonRecord(body.toString()).put("id", "existing"))
+        f.imports.saveImportedPurchase(review, body, "existing", {}, expectedShare = saved)
+        advanceUntilIdle()
+        assertNull(f.failure)
+        val write = f.writes.single()
+        assertEquals("/api/bonds/equities/existing", write.path)
+        assertEquals("PUT", write.method)
+        assertEquals(saved.toString(), write.body?.getJSONObject("expected")?.toString())
+        assertEquals("evidence", write.body?.getJSONObject("purchase")?.text("contractDocumentId"))
+        assertEquals("existing", f.imports.activeImportReceipt()?.purchaseId)
+        assertTrue(f.requests.none { it.method == "DELETE" })
+    }
+
+    @Test
+    fun correctionRetryAfterLostResponseDoesNotWriteTwiceOrOverwriteNewerChanges() = runTest {
+        val f = Fixture(this)
+        val saved = correctablePurchase().put("id", "existing").put("contractDocumentId", "old-pdf")
+        val body = correctablePurchase().put("settlementDate", "2026-11-23")
+        val review = review(body)
+        f.holdings = listOf(saved)
+        f.select(review)
+        advanceUntilIdle()
+        f.write = {
+            f.holdings = listOf(JsonRecord(body.toString()).put("id", "existing").put("contractDocumentId", "evidence"))
+            error("synthetic lost update response")
+        }
+        f.imports.saveImportedPurchase(review, body, "existing", {}, expectedShare = saved)
+        advanceUntilIdle()
+        assertNotNull(f.failure)
+        f.imports.saveImportedPurchase(review, body, "existing", {}, expectedShare = saved)
+        advanceUntilIdle()
+        assertNull(f.failure)
+        assertEquals(1, f.uploads)
+        assertEquals(1, f.writes.size)
+        assertEquals(ImportState.SAVED, f.imports.activeImportReceipt()?.state)
+    }
+
+    @Test
+    fun staleCorrectionIsRejectedAndChangedTradeDateDoesNotCreateAnotherPurchase() = runTest {
+        for (explicit in listOf(false, true)) {
+            val f = Fixture(this)
+            val saved = correctablePurchase().put("id", "existing").put("contractDocumentId", "old-pdf")
+            val body = correctablePurchase().put("tradeDate", "2026-11-19")
+            val review = review(body)
+            f.holdings = listOf(saved)
+            f.select(review)
+            advanceUntilIdle()
+            if (explicit) f.holdings = listOf(JsonRecord(saved.toString()).put("settlementDate", "2026-11-25"))
+            f.imports.saveImportedPurchase(
+                review,
+                body,
+                if (explicit) "existing" else null,
+                {},
+                expectedShare = if (explicit) saved else null,
+            )
+            advanceUntilIdle()
+            assertNotNull(f.failure)
+            assertTrue(f.writes.isEmpty())
+            assertSame(review, f.imports.currentImportReview())
+        }
+    }
+
+    @Test
+    fun failedPendingConfirmationCanBeChangedToASeparatePurchaseWithoutReusingTheOldChoice() = runTest {
+        val f = Fixture(this)
+        val body = purchase()
+        val review = review(body)
+        f.shareOrders =
+            listOf(
+                JsonRecord(body.toString())
+                    .put("id", "pending")
+                    .put("status", "pending")
+                    .put("requestDate", "2026-10-01")
+                    .put("version", 1),
+            )
+        f.select(review)
+        advanceUntilIdle()
+        f.write = { error("synthetic confirmation failure") }
+        f.imports.saveImportedPurchase(review, body, null, {}, selectedPendingOrderId = "pending")
+        advanceUntilIdle()
+        assertNotNull(f.failure)
+        f.write = { f.writeResponse }
+        f.imports.saveImportedPurchase(review, body, null, {}, clearShareOrderSelection = true)
+        advanceUntilIdle()
+        assertNull(f.failure)
+        assertEquals(listOf("/api/bonds/share-orders/pending/confirm", "/api/bonds/equities"), f.writes.map { it.path })
+        assertEquals(1, f.uploads)
+        assertEquals("", review.text("pendingOrderId"))
+    }
+
+    @Test
+    fun reportIdentityAlsoPreventsANewPurchaseWhenItsContractReferenceWasCorrected() = runTest {
+        val f = Fixture(this)
+        val saved =
+            correctablePurchase()
+                .put("id", "existing")
+                .put("contractDocumentId", "old-pdf")
+                .put("tradeReportId", "R/123")
+        val body = correctablePurchase().put("contractNote", "REISSUED").put("tradeReportId", "R/123")
+        val review = review(body)
+        f.holdings = listOf(saved)
+        f.select(review)
+        advanceUntilIdle()
+        f.imports.saveImportedPurchase(review, body, null, {})
+        advanceUntilIdle()
+        assertNotNull(f.failure)
+        assertTrue(f.writes.isEmpty())
+    }
+
     @Test
     fun completionPublishesReceiptAndReleasesReviewBeforeRefreshEvenWhenRefreshFails() = runTest {
         val f = Fixture(this)

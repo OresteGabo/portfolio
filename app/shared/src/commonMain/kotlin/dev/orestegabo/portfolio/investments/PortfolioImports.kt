@@ -232,9 +232,14 @@ internal class PortfolioImports(
                     updateImport { it.copy(kind = review.text("kind")) }
                     pdfImportProgress = PdfImportProgress(PdfImportStage.CHECKING)
                     val existing = findExistingImportPdf(review)
+                    if (review.text("kind") == "equity") {
+                        // Corrections and changed references must be reviewed against current owned purchases.
+                        val holdings = api.request("/api/bonds/equities").rows("holdings")
+                        portfolio = portfolio.copy(holdings = holdings)
+                    }
                     val importTarget = targetPurchaseId.takeUnless { review.text("kind") == "statement" }
                     val alreadySaved =
-                        !review.has("pendingOrderId") &&
+                        review.text("pendingOrderId").isBlank() &&
                             existing != null &&
                             showExistingImport(
                                 existing,
@@ -464,8 +469,26 @@ internal class PortfolioImports(
         id: String?,
         completed: () -> Unit,
         selectedPendingOrderId: String? = null,
+        expectedShare: JsonRecord? = null,
+        clearShareOrderSelection: Boolean = false,
     ) = host.action {
         require(importedReview === review && importedPdf != null) { "Choose the PDF again before confirming." }
+        if (expectedShare != null || selectedPendingOrderId != null || clearShareOrderSelection) {
+            // A failed attempt can return to review and choose another action. Never retain its old order selection.
+            review.put("pendingOrderId", "").put("pendingOrderVersion", 0)
+        }
+        if (expectedShare != null) {
+            require(
+                review.text("kind") == "equity" &&
+                    id == expectedShare.text("id") &&
+                    !id.isNullOrBlank() &&
+                    id.matches(Regex("[A-Za-z0-9_-]{1,160}")) &&
+                    sameShareContractSecurity(expectedShare, purchase),
+            ) {
+                "Review the saved purchase before updating it."
+            }
+            review.put("shareCorrectionExpected", JsonRecord(expectedShare.toString()))
+        }
         if (selectedPendingOrderId != null) {
             val order =
                 matchingPendingShareOrders(review, shareOrders).singleOrNull { it.text("id") == selectedPendingOrderId }
@@ -481,7 +504,12 @@ internal class PortfolioImports(
                     ?: error("This order is no longer pending. Refresh your portfolio.")
             pendingShareContractInput(review, order)
         }
-        if (pendingOrderId.isBlank() && checkExistingBeforeSave(review, completed, targetId = id)) return@action
+        if (
+            pendingOrderId.isBlank() &&
+                expectedShare == null &&
+                checkExistingBeforeSave(review, completed, targetId = id)
+        )
+            return@action
         val bond = review.text("kind") == "bond"
         val reusingDocument = uploadedDocument != null
         try {

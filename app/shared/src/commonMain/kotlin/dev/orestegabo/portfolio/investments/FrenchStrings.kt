@@ -2637,4 +2637,42 @@ internal val frenchStrings: Map<String, String> =
             "Données actualisées. Rechargez votre portefeuille pour mettre à jour les estimations.",
         "Provisional clean price" to "Prix hors intérêts provisoire",
         "Accrued interest" to "Intérêts courus",
+        "Review the saved purchase before updating it." to "Vérifiez l’achat enregistré avant de le mettre à jour.",
+        "This purchase is no longer available. Refresh your portfolio." to
+            "Cet achat n’est plus disponible. Actualisez votre portefeuille.",
+        "This purchase changed. Review its contract again before updating." to
+            "Cet achat a changé. Vérifiez à nouveau son contrat avant de le mettre à jour.",
+        "The purchase update could not be verified. Refresh before trying again." to
+            "La mise à jour de l’achat n’a pas pu être vérifiée. Actualisez avant de réessayer.",
+        "Confirm the corrected purchase details." to "Confirmez les données corrigées de l’achat.",
+        "Multiple matching purchases require review." to "Plusieurs achats correspondent. Vérifiez-les.",
+        "Share purchase not found." to "Achat d’actions introuvable.",
+        "A correction must use the same security and currency." to
+            "Une correction doit concerner le même titre et la même devise.",
+        "Share contract PDF not found." to "PDF du contrat d’actions introuvable.",
+        "This purchase changed. Review its latest contract before updating." to
+            "Cet achat a changé. Vérifiez son dernier contrat avant de le mettre à jour.",
+        "Remove linked transactions before correcting this purchase." to
+            "Retirez les opérations liées avant de corriger cet achat.",
+        "Another purchase already uses these contract details. Review the duplicates before updating." to
+            "Un autre achat utilise déjà ces données de contrat. Vérifiez les doublons avant la mise à jour.",
+        "The saved contract PDF is unavailable. Refresh before updating." to
+            "Le PDF du contrat enregistré n’est pas disponible. Actualisez avant la mise à jour.",
+        "Choose the order this contract completes. The actual price and date may differ from your estimate." to
+            "Choisissez la demande finalisée par ce contrat. Le prix et la date réels peuvent différer de votre estimation.",
+        "Same company and quantity. Choose an earlier request to replace its estimate with the contract's actual date and price." to
+            "Même société et même quantité. Choisissez une demande antérieure pour remplacer l’estimation par la date et le prix réels du contrat.",
+        "Update an existing purchase" to "Mettre à jour un achat existant",
+        "For a corrected contract, choose the original purchase. It will be updated and counted once." to
+            "Pour un contrat corrigé, choisissez l’achat d’origine. Il sera mis à jour et compté une seule fois.",
+        "This is a separate purchase" to "Il s’agit d’un autre achat",
+        "Review changes" to "Vérifier les modifications",
+        "The purchase details match. This attaches the selected contract." to
+            "Les données de l’achat correspondent. Le contrat sélectionné sera joint.",
+        "The previous PDF stays in Library. Purchases with recorded transactions cannot be corrected here." to
+            "Le PDF précédent reste dans la bibliothèque. Les achats avec des opérations enregistrées ne peuvent pas être corrigés ici.",
+        "This contract reference is already saved. Select the purchase to review it." to
+            "Cette référence de contrat est déjà enregistrée. Sélectionnez l’achat pour le vérifier.",
+        "Update existing purchase" to "Mettre à jour l’achat existant",
+        "Contract reference" to "Référence du contrat",
     )

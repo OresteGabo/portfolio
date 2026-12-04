@@ -74,7 +74,7 @@ private fun PurchaseConversationReview(
     entry: ImportReceipt,
     done: () -> Unit,
 ) {
-    if (review.text("pendingOrderId").isNotBlank()) {
+    if (entry.targetId.startsWith("share-order:") && review.text("pendingOrderId").isNotBlank()) {
         val order = model.shareOrders.firstOrNull { it.text("id") == review.text("pendingOrderId") }
         val parsed = runCatching {
             pendingShareContractInput(
@@ -110,6 +110,10 @@ private fun PurchaseConversationReview(
         }
         return
     }
+    if (review.text("kind") == "equity" && !model.isGuest) {
+        ShareContractConversationReview(model, review, entry, done)
+        return
+    }
     var pendingSelection by rememberSaveable(entry.id) { mutableStateOf<String?>(null) }
     val pendingMatches = if (target == null) matchingPendingShareOrders(review, model.shareOrders) else emptyList()
     var selection by rememberSaveable(entry.id) { mutableStateOf(target?.text("id")) }
@@ -137,7 +141,7 @@ private fun PurchaseConversationReview(
     if (pendingMatches.isNotEmpty()) {
         AppText("Is this your pending purchase?", fontWeight = FontWeight.SemiBold)
         AppText(
-            "Same company, quantity, price and month. Choose one to replace its estimate with this contract.",
+            "Same company and quantity. Choose an earlier request to replace its estimate with the contract's actual date and price.",
             style = MaterialTheme.typography.bodySmall,
         )
         pendingMatches.forEach { order ->
@@ -330,24 +334,9 @@ private fun IssuanceConversationReview(
     }
 }
 
-/** Only a full matching security/quantity may complete an order; actual contract costs are authoritative. */
-internal fun pendingShareContractInput(review: JsonRecord, order: JsonRecord): JsonRecord {
-    require(review.text("kind") == "equity") { "Choose the share purchase contract for this order." }
-    val body = importedPurchaseInput(review)
-    require(
-        order.text("status") == "pending" &&
-            body.text("ticker").trim().uppercase() == order.text("ticker").trim().uppercase() &&
-            body.text("currency") == order.text("currency") &&
-            body.optDouble("shares") == order.optDouble("shares"),
-    ) {
-        "This contract does not match the pending security or number of shares. Edit the order first if the quantity changed."
-    }
-    return body
-}
-
 /** Whole-row selection keeps the confirmation choice readable at large text sizes. */
 @Composable
-private fun PendingShareImportChoice(
+internal fun PendingShareImportChoice(
     selected: Boolean,
     enabled: Boolean,
     choose: () -> Unit,
