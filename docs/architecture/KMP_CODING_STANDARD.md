@@ -29,6 +29,10 @@ Generated or vendored sources are owned by their generators or upstream source, 
 - Prefer immutable snapshots and `val`; expose read-only state where callers do not own mutation. Avoid repeated ambiguous `Pair` fields or repeated JSON lookups when named values clarify the operation.
 - Public parameter names/defaults, serialized names, JSON field order, database/storage keys, route keys and native entry points are contracts. Rename an implementation local when useful; do not rename a wire/storage field or broaden validation as incidental cleanup.
 - Name non-obvious bounds, tolerances and model assumptions. Precompile reused regexes with their original expressions and options. Do not turn different bond/share, document or formatting policies into one flag-heavy generic helper.
+- Use enums for application-owned closed choices (document kinds, transaction kinds, lifecycle states and UI destinations). Decode external strings once with an explicit nullable lookup; retain each boundary's established case/whitespace and unknown-value policy. Comparing two failed lookups must never establish identity.
+- New enums crossing JSON, native-message or saved-state boundaries declare stable `wireValue`, `code` or `savedKey` values. Serialize those values, with contract tests for the existing strings. Existing persisted enum names remain compatibility contracts until explicitly migrated.
+- Keep read vocabularies separate from write permissions: recognizing a legacy cancelled status does not authorize saving it. Use explicit write subsets rather than automatically admitting every enum entry. Presentation-only filters such as `ALL` are not domain statuses.
+- Keep open identifiers, arbitrary supported currency data, server-driven categories, file/URI/MIME identifiers and translated labels as data. Use a typed value object when an open identifier needs invariants; do not create an enum per arbitrary JSON field or silently map unknown input to a valid financial choice.
 
 ## Financial and parsing rules
 
