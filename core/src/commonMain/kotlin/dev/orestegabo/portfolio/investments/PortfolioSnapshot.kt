@@ -28,11 +28,18 @@ data class PortfolioSnapshot(
                 (recentHoldingIds == null || row.text("id") in recentHoldingIds)
         }
         val companies =
-            recent.filter { it.text("status") == "active" }.map { it.text("ticker") to it.text("currency") }.toSet()
-        val otherIds = recent.filter { it.text("status") != "active" }.map { it.text("id") }.toSet()
+            recent
+                .filter { InvestmentStatus.fromWireOrNull(it.text("status")) == InvestmentStatus.ACTIVE }
+                .map { it.text("ticker") to it.text("currency") }
+                .toSet()
+        val otherIds =
+            recent
+                .filter { InvestmentStatus.fromWireOrNull(it.text("status")) != InvestmentStatus.ACTIVE }
+                .map { it.text("id") }
+                .toSet()
         return shareCompanyRows(
                 holdings.filter {
-                    (it.text("status") == "active" &&
+                    (InvestmentStatus.fromWireOrNull(it.text("status")) == InvestmentStatus.ACTIVE &&
                         onOrBefore(it.text("tradeDate"), today) &&
                         (it.text("ticker") to it.text("currency")) in companies) || it.text("id") in otherIds
                 },
@@ -43,7 +50,8 @@ data class PortfolioSnapshot(
     fun activeShares(today: LocalDate) =
         holdings
             .filter {
-                it.text("status") == "active" && onOrBefore(it.text("tradeDate"), today)
+                InvestmentStatus.fromWireOrNull(it.text("status")) == InvestmentStatus.ACTIVE &&
+                    onOrBefore(it.text("tradeDate"), today)
             }
             .map { lot ->
                 JsonRecord(lot.toString())
@@ -55,7 +63,7 @@ data class PortfolioSnapshot(
     /** Pending orders contribute to projections without becoming sellable holdings. */
     fun pendingShares() =
         shareOrders
-            .filter { it.text("status") == "pending" }
+            .filter { ShareOrderStatus.fromWireOrNull(it.text("status")) == ShareOrderStatus.PENDING }
             .map { order ->
                 JsonRecord(order.toString())
                     .put("tradeDate", order.text("requestDate"))
@@ -66,7 +74,9 @@ data class PortfolioSnapshot(
     fun investmentShares(today: LocalDate) = activeShares(today) + pendingShares()
 
     fun investmentBonds(today: LocalDate) = purchases.filter {
-        it.text("status") == "submitted" || it.text("status") == "active" && onOrBefore(it.text("purchaseDate"), today)
+        InvestmentStatus.fromWireOrNull(it.text("status")) == InvestmentStatus.SUBMITTED ||
+            InvestmentStatus.fromWireOrNull(it.text("status")) == InvestmentStatus.ACTIVE &&
+                onOrBefore(it.text("purchaseDate"), today)
     }
 
     fun sharePositions(today: LocalDate): List<SharePosition> =
@@ -97,11 +107,16 @@ data class PortfolioSnapshot(
                 val confirmedCoupon =
                     decimalAmount(
                         emptyList(),
-                        addends = couponBonds.filter { it.text("status") == "active" }.map { it.netAnnualBondCoupon() },
+                        addends =
+                            couponBonds
+                                .filter {
+                                    InvestmentStatus.fromWireOrNull(it.text("status")) == InvestmentStatus.ACTIVE
+                                }
+                                .map { it.netAnnualBondCoupon() },
                     )
                 val pendingCoupons =
                     couponBonds
-                        .filter { it.text("status") == "submitted" }
+                        .filter { InvestmentStatus.fromWireOrNull(it.text("status")) == InvestmentStatus.SUBMITTED }
                         .map { pendingCouponEstimate(it, couponReferences, today) }
                 val pendingCoupon = decimalAmount(emptyList(), addends = pendingCoupons.mapNotNull { it.netAnnual })
                 CurrencyInvestment(

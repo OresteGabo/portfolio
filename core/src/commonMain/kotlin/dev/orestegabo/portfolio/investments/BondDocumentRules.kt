@@ -169,7 +169,7 @@ private fun readBondIdentity(text: String, fields: JsonRecord) {
         fields
             .put("issuer", "Government of Rwanda")
             .put("instrumentType", "treasury")
-            .put("currency", "RWF")
+            .put("currency", SupportedCurrency.RWF.code)
             .put("market", "primary")
     }
 }
@@ -323,7 +323,7 @@ internal fun parseIssuanceDocument(raw: String, usedOcr: Boolean): JsonRecord? {
             (0 until values.length()).map(values::getString).filterNot { it.startsWith("Trade date defaults") }
         }
     return JsonRecord()
-        .put("kind", "bond-issuance")
+        .put("kind", InvestmentDocumentKind.BOND_ISSUANCE.wireValue)
         .put("parser", bnrIssuance())
         .put("fields", fields)
         .put("usedOcr", usedOcr)

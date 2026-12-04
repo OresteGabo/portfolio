@@ -9,9 +9,10 @@ private const val MAX_OUTLOOK_MONTHS = 120
 // Existing decimal-money reconciliation allowance, not a new floating-point epsilon.
 private const val PURCHASE_FEE_RECONCILIATION_TOLERANCE = .02
 private val insightCurrencyPattern = Regex("[A-Z]{3}")
-private val outlookStatuses = setOf("active", "submitted")
-private val feeHistoryBondStatuses = setOf("active", "matured", "sold", "submitted")
-private val feeHistoryShareStatuses = setOf("active", "sold")
+private val outlookStatuses = setOf(InvestmentStatus.ACTIVE, InvestmentStatus.SUBMITTED)
+private val feeHistoryBondStatuses =
+    setOf(InvestmentStatus.ACTIVE, InvestmentStatus.MATURED, InvestmentStatus.SOLD, InvestmentStatus.SUBMITTED)
+private val feeHistoryShareStatuses = setOf(InvestmentStatus.ACTIVE, InvestmentStatus.SOLD)
 
 /** Read-only views over persisted purchases. These are neither cash receipts nor investment recommendations. */
 enum class InsightIssueReason {
@@ -62,7 +63,9 @@ fun PortfolioSnapshot.bondCashFlowOutlook(asOf: LocalDate, monthCount: Int = 12)
     val first = LocalDate(asOf.year, asOf.month, 1)
     val end = first.plus(DatePeriod(months = monthCount))
     val contributions =
-        purchases.filter { it.text("status") in outlookStatuses }.map { it.outlookContribution(asOf, end) }
+        purchases
+            .filter { InvestmentStatus.fromWireOrNull(it.text("status")) in outlookStatuses }
+            .map { it.outlookContribution(asOf, end) }
     val flows =
         contributions
             .flatMap { it.flows }
@@ -98,7 +101,11 @@ private fun JsonRecord.outlookContribution(asOf: LocalDate, end: LocalDate): Pur
     ) {
         return PurchaseOutlook(issue = insightIssue(InsightIssueReason.INVALID_RECORD))
     }
-    if (text("status") != "submitted" && bought > asOf || maturity < asOf) return PurchaseOutlook()
+    if (
+        InvestmentStatus.fromWireOrNull(text("status")) != InvestmentStatus.SUBMITTED && bought > asOf ||
+            maturity < asOf
+    )
+        return PurchaseOutlook()
     val flows = mutableListOf<BondCashFlow>()
     if (maturity < end) {
         flows +=
@@ -205,11 +212,16 @@ fun PortfolioSnapshot.purchaseFeeAnalysis(asOf: LocalDate): PurchaseFeeAnalysis 
     require(recentPurchaseIds == null && recentHoldingIds == null) {
         "Fee analysis requires complete purchase history."
     }
-    val bonds = purchases.filter { it.text("status") in feeHistoryBondStatuses }.map { it.bondPurchaseFee(asOf) }
+    val bonds =
+        purchases
+            .filter { InvestmentStatus.fromWireOrNull(it.text("status")) in feeHistoryBondStatuses }
+            .map { it.bondPurchaseFee(asOf) }
     val shares =
-        (holdings.filter { it.text("status") in feeHistoryShareStatuses } + pendingShares()).map {
-            it.equityPurchaseFee(asOf)
-        }
+        (holdings.filter { InvestmentStatus.fromWireOrNull(it.text("status")) in feeHistoryShareStatuses } +
+                pendingShares())
+            .map {
+                it.equityPurchaseFee(asOf)
+            }
     // Preserve bond-before-share issue ordering and the existing per-currency date/ID ordering.
     val reads = bonds + shares
     val rows = reads.mapNotNull { it.line }
@@ -232,7 +244,8 @@ private data class PurchaseFeeRead(val line: PurchaseFeeLine? = null, val issue:
 
 private fun JsonRecord.bondPurchaseFee(asOf: LocalDate): PurchaseFeeRead {
     val date = calendarDate(text("purchaseDate"))
-    if (date != null && date > asOf && text("status") != "submitted") return PurchaseFeeRead()
+    if (date != null && date > asOf && InvestmentStatus.fromWireOrNull(text("status")) != InvestmentStatus.SUBMITTED)
+        return PurchaseFeeRead()
     val face = validAmount("faceValue")
     val price = validAmount("pricePercent")
     val accrued = validAmount("accruedInterestPaid")

@@ -79,11 +79,13 @@ internal fun parserIdentity(institution: String, type: String, format: String) =
 
 internal fun bnrInvestor() = parserIdentity("BNR", "bond-confirmation", "investor-results")
 
-internal fun bnrIssuance() = parserIdentity("BNR", "bond-issuance", "summary-market-results")
+internal fun bnrIssuance() =
+    parserIdentity("BNR", InvestmentDocumentKind.BOND_ISSUANCE.wireValue, "summary-market-results")
 
 internal fun bkPurchase() = parserIdentity("BK Capital", "equity-purchase", "rse-purchase-contract-note")
 
-internal fun bkStatement() = parserIdentity("BK Capital", "statement", "rwf-client-statement")
+internal fun bkStatement() =
+    parserIdentity("BK Capital", InvestmentDocumentKind.STATEMENT.wireValue, "rwf-client-statement")
 
 /**
  * Legacy common-Kotlin arithmetic, retained from the former reference engine. Keep literal floor(number + .5),
@@ -163,7 +165,7 @@ object InvestmentDocumentRules {
         val isBond = recognizedBond(bond, text)
         if (equity != null && !isBond) return equity
         if (isBond && equity == null) {
-            return JsonRecord("{\"kind\":\"bond\"}").also { target ->
+            return JsonRecord().put("kind", InvestmentDocumentKind.BOND.wireValue).also { target ->
                 bond.element().forEach { (key, value) -> target.put(key, value) }
             }
         }

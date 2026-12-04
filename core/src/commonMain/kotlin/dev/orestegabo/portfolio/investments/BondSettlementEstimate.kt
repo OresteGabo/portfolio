@@ -30,7 +30,9 @@ fun bondSettlementEstimate(
             faceValue > 1e13 ||
             !documentId.matches(Regex("[A-Za-z0-9_-]{1,160}")) ||
             !validDocumentDate(terms.text("settlementDate")) ||
-            terms.text("currency").let { it.isNotBlank() && it != "RWF" } ||
+            terms.text("currency").let {
+                it.isNotBlank() && SupportedCurrency.fromCodeOrNull(it) != SupportedCurrency.RWF
+            } ||
             !settlementAmount(fees) ||
             !settlementAmount(paidAccruedInterest) ||
             !settlementQuote(pricePercent, 1000.0) ||
@@ -48,7 +50,7 @@ fun bondSettlementEstimate(
     val result =
         JsonRecord()
             .put("documentId", documentId)
-            .put("currency", "RWF")
+            .put("currency", SupportedCurrency.RWF.code)
             .put("settlementDate", terms.text("settlementDate"))
             .put("faceValue", faceValue)
             .put("cleanPricePercent", price)
@@ -73,8 +75,8 @@ fun bondSettlementEstimate(
  */
 fun JsonRecord.validBondSettlementEstimate(): JsonRecord? {
     if (
-        text("status") != "submitted" ||
-            text("currency") != "RWF" ||
+        InvestmentStatus.fromWireOrNull(text("status")) != InvestmentStatus.SUBMITTED ||
+            SupportedCurrency.fromCodeOrNull(text("currency")) != SupportedCurrency.RWF ||
             text("issuer") != "Government of Rwanda" ||
             text("market") != "primary"
     )

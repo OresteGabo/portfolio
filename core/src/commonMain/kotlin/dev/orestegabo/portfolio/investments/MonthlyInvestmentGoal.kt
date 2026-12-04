@@ -42,7 +42,7 @@ fun monthlyInvestmentProgress(
                 snapshot
                     .pendingShares()
                     .filter {
-                        it.text("currency") == "RWF" &&
+                        SupportedCurrency.fromCodeOrNull(it.text("currency")) == SupportedCurrency.RWF &&
                             it.text("tradeDate").take(7) == key &&
                             it.text("tradeDate") <= today.toString()
                     }
@@ -59,7 +59,7 @@ fun monthlyInvestmentProgress(
     }
     if (snapshot.recentPurchaseIds != null || snapshot.recentHoldingIds != null) return null
     fun relevant(row: JsonRecord, field: String) =
-        row.text("currency") == "RWF" &&
+        SupportedCurrency.fromCodeOrNull(row.text("currency")) == SupportedCurrency.RWF &&
             calendarDate(row.text(field))?.let { it <= today && it.year == month.year && it.month == month.month } ==
                 true
     fun Double.amount() = takeIf { it.isFinite() && it >= 0.0 } ?: 0.0
@@ -70,17 +70,25 @@ fun monthlyInvestmentProgress(
             emptyList(),
             addends =
                 bonds
-                    .filter { it.text("status") in listOf("active", "sold", "matured") }
+                    .filter {
+                        InvestmentStatus.fromWireOrNull(it.text("status")) in
+                            listOf(InvestmentStatus.ACTIVE, InvestmentStatus.SOLD, InvestmentStatus.MATURED)
+                    }
                     .map { it.bondCashCost().amount() } +
                     shares
-                        .filter { it.text("status") in listOf("active", "sold") }
+                        .filter {
+                            InvestmentStatus.fromWireOrNull(it.text("status")) in
+                                listOf(InvestmentStatus.ACTIVE, InvestmentStatus.SOLD)
+                        }
                         .map { it.optDouble("netAmountPayable", 0.0).amount() },
         )
     val pending =
         decimalAmount(
             emptyList(),
             addends =
-                bonds.filter { it.text("status") == "submitted" }.map { it.bondCashCost().amount() } + orderPending,
+                bonds
+                    .filter { InvestmentStatus.fromWireOrNull(it.text("status")) == InvestmentStatus.SUBMITTED }
+                    .map { it.bondCashCost().amount() } + orderPending,
         )
     return MonthlyInvestmentProgress(first, target, confirmed, pending)
 }

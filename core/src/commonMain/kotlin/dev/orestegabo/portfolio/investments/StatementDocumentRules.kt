@@ -61,10 +61,10 @@ internal fun parseStatementDocument(raw: String, usedOcr: Boolean): JsonRecord? 
     val period = readStatementPeriod(raw)
     val ledger = readStatementLedger(statementLedgerText(raw), period)
     return JsonRecord()
-        .put("kind", "statement")
+        .put("kind", InvestmentDocumentKind.STATEMENT.wireValue)
         .put("parser", bkStatement())
         .put("broker", "BK Capital")
-        .put("currency", "RWF")
+        .put("currency", SupportedCurrency.RWF.code)
         .put("fromDate", period.from)
         .put("toDate", period.through)
         .put("rows", ledger.purchases)
@@ -76,7 +76,7 @@ private fun failStatement(): Nothing = throw DocumentParseException()
 
 private fun String.hasOnlyRwfStatementCurrencies(): Boolean {
     val balances = statementBalanceCurrencyPattern.findAll(this).map { it.groupValues[1].trim() }.toList()
-    if (balances.isEmpty() || balances.any { !it.equals("RWF", ignoreCase = true) }) {
+    if (balances.isEmpty() || balances.any { !it.equals(SupportedCurrency.RWF.code, ignoreCase = true) }) {
         return false
     }
     val declarations = statementCurrencyFieldPattern.findAll(this) + statementCurrencyNoticePattern.findAll(this)

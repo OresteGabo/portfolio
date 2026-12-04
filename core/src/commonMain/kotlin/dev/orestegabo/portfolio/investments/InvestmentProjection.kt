@@ -55,7 +55,9 @@ private val projectionMilestones =
 object InvestmentProjection {
     fun startingLot(p: JsonRecord, a: JsonRecord): JsonRecord? {
         if (
-            p.text("status") != "active" || p.projectionNumber("faceValue") <= 0 || p.projectionNumber("couponRate") < 0
+            InvestmentStatus.fromWireOrNull(p.text("status")) != InvestmentStatus.ACTIVE ||
+                p.projectionNumber("faceValue") <= 0 ||
+                p.projectionNumber("couponRate") < 0
         ) {
             return null
         }

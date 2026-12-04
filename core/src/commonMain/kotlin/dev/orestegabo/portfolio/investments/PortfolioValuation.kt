@@ -8,7 +8,7 @@ fun PortfolioSnapshot.valuedShares(today: LocalDate, quotes: JsonRecord?): List<
     val rows = if (date == null || date > today) emptyList() else quotes?.rows("quotes").orEmpty()
     return sharePositions(today).map { position ->
         val quote =
-            if (position.currency == "RWF")
+            if (SupportedCurrency.fromCodeOrNull(position.currency) == SupportedCurrency.RWF)
                 rows.firstOrNull {
                     it.text("ticker").trim().uppercase() == position.ticker.trim().uppercase() &&
                         it.optDouble("closing", 0.0).let { price -> price.isFinite() && price > 0 }

@@ -71,9 +71,9 @@ fun pendingCouponEstimate(
     )
         return annualProjection(savedCouponRate, false)
     if (
-        purchase.text("status") != "submitted" ||
+        InvestmentStatus.fromWireOrNull(purchase.text("status")) != InvestmentStatus.SUBMITTED ||
             purchase.text("issuer") != "Government of Rwanda" ||
-            purchase.text("currency") != "RWF"
+            SupportedCurrency.fromCodeOrNull(purchase.text("currency")) != SupportedCurrency.RWF
     )
         return unavailable()
     val tenorYears = purchase.optDouble("tenorYears", Double.NaN)
@@ -83,7 +83,7 @@ fun pendingCouponEstimate(
         publicTerms
             .filter {
                 it.text("issuer") == "Government of Rwanda" &&
-                    it.text("currency") == "RWF" &&
+                    SupportedCurrency.fromCodeOrNull(it.text("currency")) == SupportedCurrency.RWF &&
                     it.optDouble("couponRate", Double.NaN).let { rate -> rate.isFinite() && rate > 0 && rate <= 1 } &&
                     it.optDouble("tenorYears", Double.NaN).let { years ->
                         years.isFinite() && years > 0 && years <= 100

@@ -12,13 +12,20 @@ package dev.orestegabo.portfolio.investments
 fun shareCompanyRows(holdings: List<JsonRecord>): List<JsonRecord> =
     holdings
         .groupBy { row ->
-            if (row.text("status") == "active" && row.text("ticker").isNotBlank())
+            if (
+                InvestmentStatus.fromWireOrNull(row.text("status")) == InvestmentStatus.ACTIVE &&
+                    row.text("ticker").isNotBlank()
+            )
                 listOf("company", row.text("ticker"), row.text("currency"))
             else listOf("purchase", row.text("id"))
         }
         .values
         .map { lots ->
-            if (lots.first().text("status") != "active" || lots.first().text("ticker").isBlank()) lots.first()
+            if (
+                lots.first().text("status") != InvestmentStatus.ACTIVE.wireValue ||
+                    lots.first().text("ticker").isBlank()
+            )
+                lots.first()
             else {
                 val latestPurchase = lots.maxBy { it.text("tradeDate") }
                 JsonRecord()
@@ -26,7 +33,7 @@ fun shareCompanyRows(holdings: List<JsonRecord>): List<JsonRecord> =
                     .put("ticker", latestPurchase.text("ticker"))
                     .put("currency", latestPurchase.text("currency"))
                     .put("securityName", latestPurchase.text("securityName"))
-                    .put("status", "active")
+                    .put("status", InvestmentStatus.ACTIVE.wireValue)
                     .put("tradeDate", latestPurchase.text("tradeDate"))
                     .put("shares", lots.sumOf { it.optDouble("remainingShares", it.optDouble("shares", 0.0)) })
                     .put(

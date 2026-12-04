@@ -6,7 +6,6 @@ private const val MAX_LEDGER_NOTE_LENGTH = 500
 private const val MAX_LEDGER_AMOUNT = 1e15
 private const val MAX_SALE_PRICE = 1e12
 private val ledgerCurrencyPattern = Regex("[A-Z]{3}")
-private val ledgerKinds = setOf("deposit", "withdrawal", "dividend", "sale")
 
 /** Original purchases stay immutable; balances are derived from a small ledger of actual events. */
 fun shareBalances(holdings: List<JsonRecord>, entries: List<JsonRecord>): List<JsonRecord> {
@@ -17,7 +16,10 @@ fun shareBalances(holdings: List<JsonRecord>, entries: List<JsonRecord>): List<J
     val salesByHolding =
         entries
             .asSequence()
-            .filter { it.text("kind") == "sale" && it.text("holdingId") in holdingIds }
+            .filter {
+                CashLedgerKind.fromWireOrNull(it.text("kind")) == CashLedgerKind.SALE &&
+                    it.text("holdingId") in holdingIds
+            }
             .groupBy { it.text("holdingId") }
     return holdings.map { lot ->
         val sales = salesByHolding[lot.text("id")].orEmpty()
@@ -40,22 +42,21 @@ fun validateLedgerEntry(
     prior: List<JsonRecord>,
     today: LocalDate,
 ): JsonRecord {
-    val kind = raw.text("kind")
-    require(kind in ledgerKinds) { "Choose a transaction type." }
+    val kind = requireNotNull(CashLedgerKind.fromWireOrNull(raw.text("kind"))) { "Choose a transaction type." }
     val date = requireNotNull(calendarDate(raw.text("date"))) { "Enter a valid transaction date." }
     require(date <= today) { "Transactions cannot be dated in the future." }
     val currency = raw.text("currency")
     require(ledgerCurrencyPattern.matches(currency)) { "Choose a three-letter currency." }
-    val result = JsonRecord().put("kind", kind).put("date", date.toString()).put("currency", currency)
+    val result = JsonRecord().put("kind", kind.wireValue).put("date", date.toString()).put("currency", currency)
     val note = raw.text("note").trim()
     require(note.length <= MAX_LEDGER_NOTE_LENGTH) { "Keep the note under 500 characters." }
     result.put("note", note)
 
     // Keep common admission before purchase/sale checks: callers display the first failure.
-    if (kind == "sale" || kind == "dividend") {
+    if (kind.requiresSharePurchase) {
         val lot = ledgerHolding(raw.text("holdingId"), holdings, currency, date)
         result.put("holdingId", lot.text("id")).put("ticker", lot.text("ticker"))
-        if (kind == "sale") {
+        if (kind == CashLedgerKind.SALE) {
             return result.appendShareSale(raw, lot, prior)
         }
     }
@@ -110,9 +111,13 @@ private fun JsonRecord.appendShareSale(
     lot: JsonRecord,
     prior: List<JsonRecord>,
 ): JsonRecord {
-    require(lot.text("status") == "active") { "Only an active share purchase can be sold." }
+    require(InvestmentStatus.fromWireOrNull(lot.text("status")) == InvestmentStatus.ACTIVE) {
+        "Only an active share purchase can be sold."
+    }
     val holdingId = lot.text("id")
-    val priorSales = prior.filter { it.text("kind") == "sale" && it.text("holdingId") == holdingId }
+    val priorSales = prior.filter {
+        CashLedgerKind.fromWireOrNull(it.text("kind")) == CashLedgerKind.SALE && it.text("holdingId") == holdingId
+    }
     val available = lot.optDouble("shares") - priorSales.sumOf { it.optDouble("shares", 0.0) }
     val terms = validatedSaleTerms(raw, available)
     val gross = decimalAmount(listOf(terms.quantity, terms.price))
@@ -158,7 +163,10 @@ fun recordedCash(
         RecordedCashSources(
             events = entries.filter { it.text("date") <= through },
             bonds =
-                portfolio.purchases.filter { it.text("status") != "submitted" && it.text("purchaseDate") <= through },
+                portfolio.purchases.filter {
+                    InvestmentStatus.fromWireOrNull(it.text("status")) != InvestmentStatus.SUBMITTED &&
+                        it.text("purchaseDate") <= through
+                },
             shares = portfolio.holdings.filter { it.text("tradeDate") <= through },
             // A scheduled or automatic coupon is not a manually confirmed cash receipt.
             confirmedCoupons =
@@ -184,7 +192,8 @@ private data class RecordedCashSources(
     fun summary(currency: String): RecordedCash {
         val currencyEvents = events.filter { it.text("currency") == currency }
         val incoming = currencyEvents.map {
-            it.optDouble("amount", 0.0) * if (it.text("kind") == "withdrawal") -1 else 1
+            it.optDouble("amount", 0.0) *
+                if (CashLedgerKind.fromWireOrNull(it.text("kind")) == CashLedgerKind.WITHDRAWAL) -1 else 1
         }
         val spent =
             bonds.filter { it.text("currency") == currency }.map { -it.bondCashCost() } +
@@ -197,13 +206,17 @@ private data class RecordedCashSources(
                 decimalAmount(
                     emptyList(),
                     addends =
-                        currencyEvents.filter { it.text("kind") == "dividend" }.map { it.optDouble("amount", 0.0) },
+                        currencyEvents
+                            .filter { CashLedgerKind.fromWireOrNull(it.text("kind")) == CashLedgerKind.DIVIDEND }
+                            .map { it.optDouble("amount", 0.0) },
                 ),
             realizedGain =
                 decimalAmount(
                     emptyList(),
                     addends =
-                        currencyEvents.filter { it.text("kind") == "sale" }.map { it.optDouble("realizedGain", 0.0) },
+                        currencyEvents
+                            .filter { CashLedgerKind.fromWireOrNull(it.text("kind")) == CashLedgerKind.SALE }
+                            .map { it.optDouble("realizedGain", 0.0) },
                 ),
         )
     }

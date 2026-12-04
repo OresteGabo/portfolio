@@ -41,7 +41,7 @@ private data class ApplicationTerms(
             .put("settlementDate", settlementDate)
             .put("maturityDate", maturityDate)
             .put("issuer", "BNR")
-            .put("currency", "RWF")
+            .put("currency", SupportedCurrency.RWF.code)
 }
 
 /** Public auction details only. An application is never proof of a personal allocation. */
@@ -56,10 +56,13 @@ internal fun parseBondApplicationDocument(text: String, usedOcr: Boolean): JsonR
         fields.put("cleanPricePercent", it)
     }
     return JsonRecord()
-        .put("kind", "bond-application")
+        .put("kind", InvestmentDocumentKind.BOND_APPLICATION.wireValue)
         .put("fields", fields)
         .put("usedOcr", usedOcr)
-        .put("parser", parserIdentity("BNR", "bond-application", "treasury-bond-application"))
+        .put(
+            "parser",
+            parserIdentity("BNR", InvestmentDocumentKind.BOND_APPLICATION.wireValue, "treasury-bond-application"),
+        )
 }
 
 private fun readApplicationTerms(text: String): ApplicationTerms {

@@ -35,25 +35,6 @@ private const val MONTH_ABBREVIATION_LENGTH = 3
 private val tickerPattern = Regex("[A-Z][A-Z0-9]{1,${MAX_TICKER_LENGTH - 1}}")
 private val isinPattern = Regex("[A-Z0-9]{$MIN_ISIN_LENGTH,$MAX_ISIN_LENGTH}")
 
-// RSE equity-market ISIN table:
-// https://rse.rw/IMG/pdf/rwanda_stock_exchange_market_report_for_friday_19th_july_2024_.pdf
-// Resolve exact identifiers rather than guessing a company from its printed name or truncating ISINs.
-private val rseTickersByIsin =
-    mapOf(
-        "RW000A1JCYA5" to "BOK",
-        // Existing broker imports/fixtures also use this shortened BK identifier; retain it without rewriting evidence.
-        "RW000A1JCYA" to "BOK",
-        "RW000A2DN989" to "IMR",
-        "RW000A1H63N6" to "BLR",
-        "KE0000000315" to "KCB",
-        "KE0000000380" to "NMG",
-        "KE0000000489" to "USL",
-        "KE0000000554" to "EQTY",
-        "ZAE000244737" to "RHB",
-        "RW000A3CNNB4" to "MTNR",
-        "RW000A2QAPH5" to "CMR",
-    )
-
 // pattern() keeps the existing case-insensitive matching of document labels and month names.
 private val equityDatePattern =
     pattern(
@@ -150,7 +131,7 @@ internal fun parseEquityDocument(raw: String, usedOcr: Boolean): JsonRecord? {
     val fields = contract.toReviewRecord(charges)
     val warnings = fields.equityReviewWarnings(missing, usedOcr)
     return JsonRecord()
-        .put("kind", "equity")
+        .put("kind", InvestmentDocumentKind.EQUITY.wireValue)
         .put("parser", bkPurchase())
         .put("fields", fields)
         .put("missingFields", missing)
@@ -193,7 +174,7 @@ private data class EquityNumbers(
 private data class ParsedEquityContract(
     val securityName: String?,
     val isin: String?,
-    val ticker: String?,
+    val equity: RseEquity?,
     val tradeDate: String?,
     val settlementDate: String?,
     val shares: Double?,
@@ -220,7 +201,7 @@ private fun JsonObject.validatedEquityMetadata(): EquityMetadata? {
         !tickerPattern.matches(ticker) ||
             !isinPattern.matches(isin) ||
             equitySourceTextOrNull("exchange") != "RSE" ||
-            equitySourceTextOrNull("currency") != "RWF" ||
+            SupportedCurrency.fromCodeOrNull(equitySourceTextOrNull("currency")) != SupportedCurrency.RWF ||
             equitySourceTextOrNull("instrumentType") != "equity"
     ) {
         return null
@@ -323,7 +304,7 @@ private fun validatedEquityRecord(metadata: EquityMetadata, numbers: EquityNumbe
         .put("isin", metadata.isin)
         .put("ticker", metadata.ticker)
         .put("exchange", "RSE")
-        .put("currency", "RWF")
+        .put("currency", SupportedCurrency.RWF.code)
         .put("tradeDate", metadata.tradeDate)
         .put("settlementDate", metadata.settlementDate)
         .put("shares", numbers.shares)
@@ -340,7 +321,7 @@ private fun validatedEquityRecord(metadata: EquityMetadata, numbers: EquityNumbe
         .put("cdsAccountNo", metadata.references.cdsAccountNo)
         .put("cdsReference", metadata.references.cdsReference)
         .put("tradeReportId", metadata.references.tradeReportId)
-        .put("status", "active")
+        .put("status", InvestmentStatus.ACTIVE.wireValue)
         .put("notes", "")
 
 private fun String.hasSupportedEquityHeader(): Boolean =
@@ -364,12 +345,12 @@ private fun String.readEquityContractFields(): ParsedEquityContract {
     val cdsAccountNo = captureField(cdsAccountPattern)
     val cdsReference = captureField(cdsReferencePattern)
     val tradeReportId = captureField(tradeReportPattern)
-    val ticker = isin?.let(rseTickersByIsin::get)
+    val equity = RseEquity.fromIsinOrNull(isin)
 
     return ParsedEquityContract(
         securityName = securityName,
         isin = isin,
-        ticker = ticker,
+        equity = equity,
         tradeDate = tradeDate,
         settlementDate = settlementDate,
         shares = shares,
@@ -447,7 +428,7 @@ private fun ParsedEquityContract.appendMissingFields(missing: MutableList<String
     if (isin.isMissingEquityText()) {
         missing.add("ISIN")
     }
-    if (ticker.isMissingEquityText()) {
+    if (equity == null) {
         missing.add("ticker")
     }
     if (tradeDate.isMissingEquityText()) {
@@ -474,8 +455,8 @@ private fun ParsedEquityContract.toReviewRecord(charges: ParsedEquityCharges): J
     JsonRecord()
         .put("instrumentType", "equity")
         .put("exchange", "RSE")
-        .put("currency", "RWF")
-        .put("status", "active")
+        .put("currency", SupportedCurrency.RWF.code)
+        .put("status", InvestmentStatus.ACTIVE.wireValue)
         .put("notes", "")
         .put("contractNote", references.contractNote)
         .put("securityName", securityName.orEmpty())
@@ -488,7 +469,7 @@ private fun ParsedEquityContract.toReviewRecord(charges: ParsedEquityCharges): J
         .put("cdsAccountNo", references.cdsAccountNo)
         .put("cdsReference", references.cdsReference)
         .put("tradeReportId", references.tradeReportId)
-        .put("ticker", ticker.orEmpty())
+        .put("ticker", equity?.ticker.orEmpty())
         .put("grossConsideration", charges.grossConsideration.toReviewNumber())
         .put("brokerageCommission", charges.brokerageCommission.toReviewNumber())
         .put("rseTransactionFee", charges.rseTransactionFee.toReviewNumber())
