@@ -110,12 +110,13 @@ internal fun SettingsDivider() {
 @Composable
 internal fun AppearanceOptions(selected: String, choose: (String) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        listOf("system" to "System", "light" to "Light", "dark" to "Dark").forEach { (value, label) ->
-            val active = selected == value
+        UiThemeMode.entries.forEach { value ->
+            val label = value.label
+            val active = UiThemeMode.fromWireOrNull(selected) == value
             Surface(
                 Modifier.weight(1f)
                     .semantics { contentDescription = localized(label) }
-                    .selectable(active, role = Role.RadioButton, onClick = { choose(value) }),
+                    .selectable(active, role = Role.RadioButton, onClick = { choose(value.wireValue) }),
                 shape = RoundedCornerShape(16.dp),
                 color = if (active) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
                 border =
@@ -133,8 +134,11 @@ internal fun AppearanceOptions(selected: String, choose: (String) -> Unit) {
                         val cream = StructColors.AppearancePreview.cream
                         val ink = StructColors.AppearancePreview.ink
                         val accent = StructColors.AppearancePreview.accent
-                        drawRoundRect(if (value == "dark") ink else cream, cornerRadius = CornerRadius(7.dp.toPx()))
-                        if (value == "system")
+                        drawRoundRect(
+                            if (value == UiThemeMode.DARK) ink else cream,
+                            cornerRadius = CornerRadius(7.dp.toPx()),
+                        )
+                        if (value == UiThemeMode.SYSTEM)
                             drawRoundRect(
                                 ink,
                                 topLeft = Offset(size.width / 2, 0f),
@@ -149,7 +153,7 @@ internal fun AppearanceOptions(selected: String, choose: (String) -> Unit) {
                         )
                         repeat(3) { index ->
                             drawRoundRect(
-                                if (value == "dark") cream.copy(alpha = .3f) else ink.copy(alpha = .2f),
+                                if (value == UiThemeMode.DARK) cream.copy(alpha = .3f) else ink.copy(alpha = .2f),
                                 Offset(size.width * .15f, size.height * (.55f + index * .12f)),
                                 Size(size.width * .7f, size.height * .045f),
                                 CornerRadius(2.dp.toPx()),

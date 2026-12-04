@@ -25,15 +25,22 @@ import androidx.compose.ui.unit.dp
 import dev.orestegabo.portfolio.design.structCapitalColorScheme
 
 // Keep saved route keys independent of user-facing labels.
-private data class Destination(val key: String, val label: String, val icon: ImageVector, val selectedIcon: ImageVector)
+private data class Destination(val route: AppDestination, val icon: ImageVector, val selectedIcon: ImageVector) {
+    val label: String
+        get() = route.label
+}
 
 private val destinations =
     listOf(
-        Destination("Portfolio", "Home", Icons.Outlined.Home, Icons.Filled.Home),
-        Destination("Calendar", "Calendar", Icons.Outlined.CalendarMonth, Icons.Filled.CalendarMonth),
-        Destination("Documents", "Documents", Icons.Outlined.Description, Icons.Filled.Description),
-        Destination("Stocks", "Markets", Icons.AutoMirrored.Outlined.TrendingUp, Icons.AutoMirrored.Filled.TrendingUp),
-        Destination("Settings", "Settings", Icons.Outlined.Settings, Icons.Filled.Settings),
+        Destination(AppDestination.PORTFOLIO, Icons.Outlined.Home, Icons.Filled.Home),
+        Destination(AppDestination.CALENDAR, Icons.Outlined.CalendarMonth, Icons.Filled.CalendarMonth),
+        Destination(AppDestination.DOCUMENTS, Icons.Outlined.Description, Icons.Filled.Description),
+        Destination(
+            AppDestination.STOCKS,
+            Icons.AutoMirrored.Outlined.TrendingUp,
+            Icons.AutoMirrored.Filled.TrendingUp,
+        ),
+        Destination(AppDestination.SETTINGS, Icons.Outlined.Settings, Icons.Filled.Settings),
     )
 
 private val purchaseRecordIdPattern = Regex("[A-Za-z0-9_-]{1,120}")
@@ -57,24 +64,28 @@ fun InvestmentApp(model: PortfolioModel) {
     PublishHomeWidget(model)
     val selectionFeedback = LocalSelectionFeedback.current
     var notificationPurchase by remember { mutableStateOf<JsonRecord?>(null) }
-    var notificationPanel by rememberSaveable { mutableStateOf<String?>(null) }
+    var notificationPanel by
+        rememberSaveable(stateSaver = notificationPanelSaver) { mutableStateOf<NotificationPanel?>(null) }
     var securityNotificationId by rememberSaveable { mutableStateOf<String?>(null) }
     var showGuestChoice by rememberSaveable { mutableStateOf(false) }
     var issueReportSource by
         remember(model.user?.text("id"), model.isGuest, model.locked) { mutableStateOf<String?>(null) }
-    var tab by rememberSaveable { mutableStateOf("Portfolio") }
+    var tab by rememberSaveable(stateSaver = appDestinationSaver) { mutableStateOf(AppDestination.PORTFOLIO) }
     var settingsPage by
         rememberSaveable(model.origin, model.user?.text("id"), model.guestPath) { mutableStateOf<String?>(null) }
     var settingsSearch by rememberSaveable(model.origin, model.user?.text("id"), model.guestPath) { mutableStateOf("") }
     var settingsSearchOpen by
         rememberSaveable(model.origin, model.user?.text("id"), model.guestPath) { mutableStateOf(false) }
     LaunchedEffect(tab, model.locked) {
-        if (tab != "Settings" || model.locked) {
+        if (tab != AppDestination.SETTINGS || model.locked) {
             settingsSearchOpen = false
             settingsSearch = ""
         }
     }
-    var documentSection by rememberSaveable(model.user?.text("id")) { mutableStateOf("Library") }
+    var documentSection by
+        rememberSaveable(model.user?.text("id"), stateSaver = documentSectionSaver) {
+            mutableStateOf(DocumentSection.LIBRARY)
+        }
     var couponList by rememberSaveable { mutableStateOf(false) }
     var calendarFocus by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingIssueId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -116,7 +127,7 @@ fun InvestmentApp(model: PortfolioModel) {
                 model.backupRequested ||
                 model.cashLedgerRequested ||
                 model.guestMigration != null ||
-                notificationPanel == "target"
+                notificationPanel == NotificationPanel.TARGET
         if (!editing) {
             detail = null
             shareDetail = null
@@ -136,7 +147,7 @@ fun InvestmentApp(model: PortfolioModel) {
         }
         calendarUi.removeState(calendarStateKey)
         calendarFocus = date?.toString()
-        tab = "Calendar"
+        tab = AppDestination.CALENDAR
     }
     HomeWidgetRouteEffects(model, ::openCalendarAt, showPrivacyHint)
     val preferences = rememberServerSettings()
@@ -171,10 +182,10 @@ fun InvestmentApp(model: PortfolioModel) {
         investmentTools = false
         education = false
         model.closeDocumentPreview()
-        tab = "Settings"
+        tab = AppDestination.SETTINGS
     }
     fun openNotificationInbox() {
-        tab = "Notifications"
+        tab = AppDestination.NOTIFICATIONS
         notificationPanel = null
         securityNotificationId = null
         legalRoute = null
@@ -195,21 +206,23 @@ fun InvestmentApp(model: PortfolioModel) {
         model.closeDocumentPreview()
     }
     val systemDark = isSystemInDarkTheme()
-    var theme by rememberSaveable {
-        mutableStateOf(preferences.readTheme()?.takeIf { it in listOf("system", "light", "dark") } ?: "system")
-    }
-    var chartStyle by rememberSaveable {
-        mutableStateOf(preferences.readChartStyle()?.takeIf { it in listOf("area", "line", "bars") } ?: "area")
-    }
-    RefreshCapturedUi(tab, AppLanguage.code, theme, chartStyle, legalRoute)
+    var theme by
+        rememberSaveable(stateSaver = uiThemeModeSaver) {
+            mutableStateOf(UiThemeMode.fromWireOrNull(preferences.readTheme()) ?: UiThemeMode.SYSTEM)
+        }
+    var chartStyle by
+        rememberSaveable(stateSaver = portfolioChartStyleSaver) {
+            mutableStateOf(PortfolioChartStyle.fromWireOrNull(preferences.readChartStyle()) ?: PortfolioChartStyle.AREA)
+        }
+    RefreshCapturedUi(tab.routeKey, AppLanguage.code, theme.wireValue, chartStyle.wireValue, legalRoute)
     val dark =
         when (theme) {
-            "light" -> false
-            "dark" -> true
-            else -> systemDark
+            UiThemeMode.LIGHT -> false
+            UiThemeMode.DARK -> true
+            UiThemeMode.SYSTEM -> systemDark
         }
     AccountPlatformEffects(model)
-    NotificationRouteEffects(model, tab, ::openNotificationInbox)
+    NotificationRouteEffects(model, tab.routeKey, ::openNotificationInbox)
     LaunchedEffect(model.user, model.sessionState, model.guestViewRevision) {
         if (model.user == null) {
             couponList = false
@@ -223,7 +236,7 @@ fun InvestmentApp(model: PortfolioModel) {
             confirmationTarget = null
             calendarFocus = null
             investmentHistory = false
-            tab = "Portfolio"
+            tab = AppDestination.PORTFOLIO
             detail = null
             shareDetail = null
             editor = null
@@ -237,8 +250,8 @@ fun InvestmentApp(model: PortfolioModel) {
     }
     NoticeLifetimeEffects(model)
     fun showImportConversation() {
-        tab = "Documents"
-        documentSection = "Import"
+        tab = AppDestination.DOCUMENTS
+        documentSection = DocumentSection.IMPORT
         notificationPanel = null
         missingDocuments = false
         investmentHistory = false
@@ -303,7 +316,7 @@ fun InvestmentApp(model: PortfolioModel) {
             when (requested) {
                 "calendar" -> openCalendarAt(bondSubscriptionDate(kotlin.time.Clock.System.now()))
                 "add-purchase" -> {
-                    tab = "Portfolio"
+                    tab = AppDestination.PORTFOLIO
                     editor = JsonRecord()
                 }
                 "import-pdf" -> {
@@ -331,7 +344,7 @@ fun InvestmentApp(model: PortfolioModel) {
     }
     fun uploadPendingPurchase(purchase: JsonRecord) =
         model.importPurchasePdf(actions, engine, bondOnly = true, targetPurchaseId = purchase.text("id")) { review ->
-            confirmationTarget = purchase.takeUnless { review.text("kind") == "statement" }
+            confirmationTarget = purchase.takeUnless { review.documentKind == InvestmentDocumentKind.STATEMENT }
             imported(review)
         }
     val incomingPdf = NativePdfInbox.pending
@@ -435,10 +448,10 @@ fun InvestmentApp(model: PortfolioModel) {
                 )
             NotificationDestination.SECURITY -> {
                 securityNotificationId = item.text("id")
-                notificationPanel = "security"
+                notificationPanel = NotificationPanel.SECURITY
             }
-            NotificationDestination.TARGET -> notificationPanel = "target"
-            NotificationDestination.REPORT -> notificationPanel = "report"
+            NotificationDestination.TARGET -> notificationPanel = NotificationPanel.TARGET
+            NotificationDestination.REPORT -> notificationPanel = NotificationPanel.REPORT
             null -> Unit
         }
     }
@@ -455,7 +468,7 @@ fun InvestmentApp(model: PortfolioModel) {
     val colors = structCapitalColorScheme(dark)
     CompositionLocalProvider(
         LocalFormBackDispatcher provides formBackDispatcher,
-        LocalChartStyle provides chartStyle,
+        LocalChartStyle provides chartStyle.wireValue,
         LocalNumbersHidden provides model.numbersConcealed,
         LocalHiddenNumbersHint provides showPrivacyHint.takeIf { model.numbersHidden },
     ) {
@@ -476,7 +489,7 @@ fun InvestmentApp(model: PortfolioModel) {
                         if (model.enterGuest(path)) {
                             showGuestChoice = false
                             finishIntroduction()
-                            tab = "Portfolio"
+                            tab = AppDestination.PORTFOLIO
                         }
                     },
                 )
@@ -508,7 +521,7 @@ fun InvestmentApp(model: PortfolioModel) {
                     couponList ||
                     documentDetail != null ||
                     model.documentPreview != null ||
-                    notificationPanel == "security" ||
+                    notificationPanel == NotificationPanel.SECURITY ||
                     legalRoute != null ||
                     missingDocuments ||
                     pendingEntry ||
@@ -521,9 +534,9 @@ fun InvestmentApp(model: PortfolioModel) {
                     simulator ||
                     investmentTools ||
                     education
-            val settingsNested = tab == "Settings" && settingsPage != null
+            val settingsNested = tab == AppDestination.SETTINGS && settingsPage != null
             val settingsHome =
-                tab == "Settings" &&
+                tab == AppDestination.SETTINGS &&
                     !childScreen &&
                     settingsPage == null &&
                     !model.locked &&
@@ -533,9 +546,10 @@ fun InvestmentApp(model: PortfolioModel) {
                 settingsSearchOpen = false
                 settingsSearch = ""
             }
-            val nested = childScreen || settingsNested || tab == "Notifications"
-            val documentsHome = (model.user != null || model.isGuest) && !model.locked && !nested && tab == "Documents"
-            val importChat = !model.isGuest && documentsHome && documentSection == "Import"
+            val nested = childScreen || settingsNested || tab == AppDestination.NOTIFICATIONS
+            val documentsHome =
+                (model.user != null || model.isGuest) && !model.locked && !nested && tab == AppDestination.DOCUMENTS
+            val importChat = !model.isGuest && documentsHome && documentSection == DocumentSection.IMPORT
             val navigateBack = {
                 if (settingsSearching) {
                     closeSettingsSearch()
@@ -556,8 +570,8 @@ fun InvestmentApp(model: PortfolioModel) {
                 } else if (model.documentPreview != null) {
                     model.closeDocumentPreview()
                 } else if (importChat) {
-                    documentSection = "Library"
-                } else if (notificationPanel == "security") {
+                    documentSection = DocumentSection.LIBRARY
+                } else if (notificationPanel == NotificationPanel.SECURITY) {
                     notificationPanel = null
                     securityNotificationId = null
                 } else if (legalRoute != null) {
@@ -591,8 +605,8 @@ fun InvestmentApp(model: PortfolioModel) {
                     documentDetail = null
                 } else if (settingsNested && !childScreen) {
                     settingsPage = null
-                } else if (tab == "Notifications" && !childScreen) {
-                    tab = "Portfolio"
+                } else if (tab == AppDestination.NOTIFICATIONS && !childScreen) {
+                    tab = AppDestination.PORTFOLIO
                 } else {
                     if (
                         detail == null &&
@@ -623,10 +637,13 @@ fun InvestmentApp(model: PortfolioModel) {
             if (model.user != null && !model.locked) {
                 StatementReconciliationDialog(model, ::uploadMissing)
                 when (notificationPanel) {
-                    "report" -> PortfolioReportDialog(model) { notificationPanel = null }
-                    "preferences" -> NotificationPreferencesDialog(model) { notificationPanel = null }
+                    NotificationPanel.REPORT -> PortfolioReportDialog(model) { notificationPanel = null }
+                    NotificationPanel.PREFERENCES -> NotificationPreferencesDialog(model) { notificationPanel = null }
+                    NotificationPanel.SECURITY,
+                    NotificationPanel.TARGET,
+                    null -> Unit
                 }
-                if (tab != "Settings") PortfolioReportProgressDialog(model)
+                if (tab != AppDestination.SETTINGS) PortfolioReportProgressDialog(model)
             }
             val screenTitle =
                 when {
@@ -635,7 +652,7 @@ fun InvestmentApp(model: PortfolioModel) {
                     model.backupRequested -> "Encrypted backup"
                     model.guestMigration != null -> "Transfer Guest Data"
                     model.documentPreview != null -> model.documentPreview!!.title
-                    notificationPanel == "security" -> "Sign-in activity"
+                    notificationPanel == NotificationPanel.SECURITY -> "Sign-in activity"
                     legalRoute != null -> legalTitle(legalRoute!!)
                     missingDocuments -> "Missing documents"
                     pendingEntry -> "Pending purchase"
@@ -652,7 +669,7 @@ fun InvestmentApp(model: PortfolioModel) {
                     couponList -> "Coupons"
                     investmentHistory -> "All investments"
                     model.user == null && !model.isGuest -> "Inzira"
-                    tab == "Settings" ->
+                    tab == AppDestination.SETTINGS ->
                         settingsDestinations(
                                 model.isGuest,
                                 model.user?.optBoolean("isOwner") == true,
@@ -664,10 +681,11 @@ fun InvestmentApp(model: PortfolioModel) {
                             )
                             .firstOrNull { it.key == settingsPage }
                             ?.title ?: "Settings"
-                    else -> destinations.firstOrNull { it.key == tab }?.label ?: tab
+                    else -> destinations.firstOrNull { it.route == tab }?.label ?: tab.label
                 }
             var supportMenuOpen by remember(screenTitle) { mutableStateOf(false) }
-            val portfolioHome = (model.user != null || model.isGuest) && !model.locked && !nested && tab == "Portfolio"
+            val portfolioHome =
+                (model.user != null || model.isGuest) && !model.locked && !nested && tab == AppDestination.PORTFOLIO
             model.pdfImportProgress
                 ?.takeIf { model.user != null && !model.locked && model.activeImportId == null }
                 ?.let { progress ->
@@ -705,7 +723,7 @@ fun InvestmentApp(model: PortfolioModel) {
                                 title = {
                                     if (settingsSearching) SettingsToolbarSearch(settingsSearch) { settingsSearch = it }
                                     else if (documentsHome)
-                                        DocumentHeader(documentSection, model.user?.text("email").orEmpty())
+                                        DocumentHeader(documentSection.wireValue, model.user?.text("email").orEmpty())
                                     else if (model.documentPreview != null)
                                         FinancialText(
                                             screenTitle,
@@ -807,17 +825,20 @@ fun InvestmentApp(model: PortfolioModel) {
                                             TextButton(
                                                 onClick = {
                                                     documentSection =
-                                                        if (documentSection == "Import") "Library" else "Import"
+                                                        if (documentSection == DocumentSection.IMPORT)
+                                                            DocumentSection.LIBRARY
+                                                        else DocumentSection.IMPORT
                                                     selectionFeedback()
                                                 },
                                             ) {
                                                 AppText(
-                                                    if (documentSection == "Import") "Library" else "Chat",
+                                                    if (documentSection == DocumentSection.IMPORT) "Library"
+                                                    else "Chat",
                                                     style = MaterialTheme.typography.labelLarge,
                                                 )
                                             }
                                         } else if (
-                                            tab == "Calendar" &&
+                                            tab == AppDestination.CALENDAR &&
                                                 !childScreen &&
                                                 (model.user != null || model.isGuest) &&
                                                 !model.locked
@@ -835,12 +856,14 @@ fun InvestmentApp(model: PortfolioModel) {
                                                 AppText("Coupons", style = MaterialTheme.typography.labelLarge)
                                             }
                                         } else if (
-                                            tab == "Notifications" &&
+                                            tab == AppDestination.NOTIFICATIONS &&
                                                 !childScreen &&
                                                 model.user != null &&
                                                 !model.locked
                                         ) {
-                                            IconButton(onClick = { notificationPanel = "preferences" }) {
+                                            IconButton(
+                                                onClick = { notificationPanel = NotificationPanel.PREFERENCES },
+                                            ) {
                                                 AppIcon(Icons.Outlined.Tune, "Notification preferences")
                                             }
                                         }
@@ -880,7 +903,7 @@ fun InvestmentApp(model: PortfolioModel) {
                             )
                     },
                     floatingActionButton = {
-                        if (documentsHome && documentSection == "Library" && !model.sampleGuest)
+                        if (documentsHome && documentSection == DocumentSection.LIBRARY && !model.sampleGuest)
                             ExtendedFloatingActionButton(
                                 onClick = {
                                     if (
@@ -902,7 +925,7 @@ fun InvestmentApp(model: PortfolioModel) {
                                 !model.sampleGuest &&
                                 !model.locked &&
                                 !nested &&
-                                tab == "Portfolio"
+                                tab == AppDestination.PORTFOLIO
                         )
                             ExtendedFloatingActionButton(
                                 onClick = {
@@ -911,8 +934,8 @@ fun InvestmentApp(model: PortfolioModel) {
                                             model.activeImportReceipt()?.state in
                                                 listOf(ImportState.READING, ImportState.SAVING)
                                     ) {
-                                        tab = "Documents"
-                                        documentSection = "Import"
+                                        tab = AppDestination.DOCUMENTS
+                                        documentSection = DocumentSection.IMPORT
                                     } else beginDocumentImport()
                                 },
                                 modifier = Modifier.semantics { contentDescription = localized("Add purchase") },
@@ -931,14 +954,15 @@ fun InvestmentApp(model: PortfolioModel) {
                         )
                             NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
                                 destinations.forEach { destination ->
-                                    val selected = tab == destination.key
+                                    val selected = tab == destination.route
                                     NavigationBarItem(
                                         selected = selected,
                                         onClick = {
                                             if (!selected) {
-                                                tab = destination.key
-                                                if (destination.key == "Documents") documentSection = "Library"
-                                                if (destination.key == "Calendar") openCalendarAt(null)
+                                                tab = destination.route
+                                                if (destination.route == AppDestination.DOCUMENTS)
+                                                    documentSection = DocumentSection.LIBRARY
+                                                if (destination.route == AppDestination.CALENDAR) openCalendarAt(null)
                                                 selectionFeedback()
                                             }
                                         },
@@ -1010,7 +1034,7 @@ fun InvestmentApp(model: PortfolioModel) {
                             model.applicationBidForm != null ->
                                 CompositionLocalProvider(LocalNumbersHidden provides model.numbersRevealBlocked) {
                                     ApplicationBidScreen(model, model.applicationBidForm!!) {
-                                        tab = "Portfolio"
+                                        tab = AppDestination.PORTFOLIO
                                         pendingEntry = false
                                         pendingIssueId = null
                                         documentDetail = null
@@ -1043,11 +1067,12 @@ fun InvestmentApp(model: PortfolioModel) {
                                     legalRoute = "hub"
                                 }
                             model.guestMigration != null -> GuestMigrationScreen(model, model.guestMigration!!)
-                            notificationPanel == "security" -> SignInActivityScreen(model, securityNotificationId)
-                            tab == "Notifications" && !childScreen ->
+                            notificationPanel == NotificationPanel.SECURITY ->
+                                SignInActivityScreen(model, securityNotificationId)
+                            tab == AppDestination.NOTIFICATIONS && !childScreen ->
                                 NotificationsScreen(
                                     model,
-                                    openPortfolio = { tab = "Portfolio" },
+                                    openPortfolio = { tab = AppDestination.PORTFOLIO },
                                     openNotification = ::openNotification,
                                 )
                             missingDocuments -> MissingDocumentsScreen(model, ::uploadMissing)
@@ -1056,21 +1081,25 @@ fun InvestmentApp(model: PortfolioModel) {
                                     PendingBondScreen(model, pendingIssueId) {
                                         pendingEntry = false
                                         pendingIssueId = null
-                                        tab = "Portfolio"
+                                        tab = AppDestination.PORTFOLIO
                                     }
                                 }
-                            tab == "Settings" && !childScreen ->
+                            tab == AppDestination.SETTINGS && !childScreen ->
                                 SettingsScreen(
                                     model,
-                                    theme,
+                                    theme.wireValue,
                                     changeTheme = { value ->
-                                        theme = value
-                                        preferences.writeTheme(value)
+                                        UiThemeMode.fromWireOrNull(value)?.let { option ->
+                                            theme = option
+                                            preferences.writeTheme(option.wireValue)
+                                        }
                                     },
-                                    chartStyle = chartStyle,
+                                    chartStyle = chartStyle.wireValue,
                                     changeChartStyle = { value ->
-                                        chartStyle = value
-                                        preferences.writeChartStyle(value)
+                                        PortfolioChartStyle.fromWireOrNull(value)?.let { option ->
+                                            chartStyle = option
+                                            preferences.writeChartStyle(option.wireValue)
+                                        }
                                     },
                                     openSimulator = { simulator = true },
                                     openEducation = { education = true },
@@ -1085,7 +1114,7 @@ fun InvestmentApp(model: PortfolioModel) {
                                     openInvestmentTools = { investmentTools = true },
                                     openSignInActivity = {
                                         securityNotificationId = null
-                                        notificationPanel = "security"
+                                        notificationPanel = NotificationPanel.SECURITY
                                     },
                                     openGuest = { showGuestChoice = true },
                                     openIssueReport = { issueReportSource = "Settings" },
@@ -1189,7 +1218,7 @@ fun InvestmentApp(model: PortfolioModel) {
                                 }
                             investmentHistory ->
                                 InvestmentHistoryScreen(model, openShare = { shareDetail = it }) { detail = it }
-                            tab == "Portfolio" ->
+                            tab == AppDestination.PORTFOLIO ->
                                 PortfolioScreen(
                                     model,
                                     openNotifications = {
@@ -1211,7 +1240,7 @@ fun InvestmentApp(model: PortfolioModel) {
                                         pendingEntry = true
                                     },
                                 )
-                            tab == "Calendar" ->
+                            tab == AppDestination.CALENDAR ->
                                 calendarUi.SaveableStateProvider(calendarStateKey) {
                                     CalendarScreen(
                                         model,
@@ -1222,14 +1251,14 @@ fun InvestmentApp(model: PortfolioModel) {
                                         },
                                     )
                                 }
-                            tab == "Documents" && model.isGuest ->
+                            tab == AppDestination.DOCUMENTS && model.isGuest ->
                                 DocumentsScreen(
                                     model,
                                     openBond = { detail = it },
                                     openShare = { shareDetail = it },
                                     openDetails = { documentDetail = it },
                                 )
-                            tab == "Documents" ->
+                            tab == AppDestination.DOCUMENTS ->
                                 documentUi.SaveableStateProvider(
                                     "documents:${model.origin}|${model.user?.text("id")}|${model.guestPath}|${model.guestViewRevision}",
                                 ) {
@@ -1238,8 +1267,10 @@ fun InvestmentApp(model: PortfolioModel) {
                                         engine,
                                         importReview,
                                         confirmationTarget,
-                                        section = documentSection,
-                                        changeSection = { documentSection = it },
+                                        section = documentSection.wireValue,
+                                        changeSection = { value ->
+                                            DocumentSection.fromWireOrNull(value)?.let { documentSection = it }
+                                        },
                                         showHint = showImportHint,
                                         dismissHint = {
                                             showImportHint = false
@@ -1259,11 +1290,11 @@ fun InvestmentApp(model: PortfolioModel) {
                                         openDetails = { documentDetail = it },
                                     )
                                 }
-                            tab == "Stocks" -> StocksScreen(model, openShare = { shareDetail = it })
+                            tab == AppDestination.STOCKS -> StocksScreen(model, openShare = { shareDetail = it })
                         }
                     }
                 }
-                if (model.user != null && !model.locked && notificationPanel == "target") {
+                if (model.user != null && !model.locked && notificationPanel == NotificationPanel.TARGET) {
                     InvestmentTargetDialog(model) { notificationPanel = null }
                 }
                 if (!model.locked)

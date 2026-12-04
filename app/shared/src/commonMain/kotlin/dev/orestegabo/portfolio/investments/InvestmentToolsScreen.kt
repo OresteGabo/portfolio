@@ -5,6 +5,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -16,11 +17,25 @@ import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus
 
+/** Retain the screen's existing saved English keys while AppText owns their translated labels. */
+internal enum class InvestmentToolSection(val savedKey: String) {
+    CASH_FLOWS("Cash flows"),
+    BUYING_FEES("Buying fees");
+
+    companion object {
+        fun fromSavedKeyOrNull(value: String?): InvestmentToolSection? = entries.firstOrNull { it.savedKey == value }
+    }
+}
+
+internal val investmentToolSectionSaver =
+    Saver<InvestmentToolSection, String>(save = { it.savedKey }, restore = InvestmentToolSection::fromSavedKeyOrNull)
+
 private data class InvestmentToolResults(val outlook: BondCashFlowOutlook, val fees: PurchaseFeeAnalysis)
 
 @Composable
 internal fun InvestmentToolsScreen(model: PortfolioModel, openCalendar: (LocalDate) -> Unit, openHistory: () -> Unit) {
-    var section by rememberSaveable { mutableStateOf("Cash flows") }
+    var section by
+        rememberSaveable(stateSaver = investmentToolSectionSaver) { mutableStateOf(InvestmentToolSection.CASH_FLOWS) }
     var requested by remember(model.user?.text("id")) { mutableStateOf(false) }
     LaunchedEffect(model.user?.text("id"), model.busy, model.portfolioSyncing, model.historyComplete) {
         if (!model.historyComplete && !model.busy && !model.portfolioSyncing && !requested) {
@@ -46,7 +61,11 @@ internal fun InvestmentToolsScreen(model: PortfolioModel, openCalendar: (LocalDa
         contentPadding = PaddingValues(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        item { ChoiceRow(listOf("Cash flows", "Buying fees"), section) { section = it } }
+        item {
+            ChoiceRow(InvestmentToolSection.entries.map { it.savedKey }, section.savedKey) { selected ->
+                InvestmentToolSection.fromSavedKeyOrNull(selected)?.let { section = it }
+            }
+        }
         if (!model.historyComplete)
             item {
                 if (model.busy || model.portfolioSyncing || !requested) LoadingState()
@@ -63,7 +82,7 @@ internal fun InvestmentToolsScreen(model: PortfolioModel, openCalendar: (LocalDa
                     )
             }
         else if (toolResults == null) item { LoadingState() }
-        else if (section == "Cash flows") {
+        else if (section == InvestmentToolSection.CASH_FLOWS) {
             val outlook = toolResults.outlook
             item {
                 Panel {

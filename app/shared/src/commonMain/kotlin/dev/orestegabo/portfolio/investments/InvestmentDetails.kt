@@ -8,6 +8,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -18,6 +19,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.daysUntil
+
+/** These keys also label the current chips; translated text and enum names are never saved. */
+internal enum class BondPaymentPeriod(val savedKey: String) {
+    UPCOMING("Upcoming"),
+    PAST("Past");
+
+    companion object {
+        fun fromSavedKeyOrNull(value: String?): BondPaymentPeriod? = entries.firstOrNull { it.savedKey == value }
+    }
+}
+
+internal val bondPaymentPeriodSaver =
+    Saver<BondPaymentPeriod, String>(save = { it.savedKey }, restore = BondPaymentPeriod::fromSavedKeyOrNull)
 
 @Composable
 fun BondDetailsScreen(
@@ -34,14 +48,17 @@ fun BondDetailsScreen(
     val terms = bondDetailTerms(purchase)
     val tracking = terms?.let { trackBond(it, today) }
     val next = nextDetailCoupon(purchase, model.couponReceipts, today)
-    val active = purchase.text("status") == "active"
-    val pending = purchase.text("status") == "submitted"
+    val active = InvestmentStatus.fromWireOrNull(purchase.text("status")) == InvestmentStatus.ACTIVE
+    val pending = InvestmentStatus.fromWireOrNull(purchase.text("status")) == InvestmentStatus.SUBMITTED
     var linkImported by remember(purchase.text("id")) { mutableStateOf(false) }
     var confirmDelete by remember(purchase.text("id")) { mutableStateOf(false) }
     var showDocuments by rememberSaveable(purchase.text("id")) { mutableStateOf(false) }
     var showTerms by rememberSaveable(purchase.text("id")) { mutableStateOf(false) }
-    var period by rememberSaveable(purchase.text("id")) { mutableStateOf("Upcoming") }
-    var allPayments by rememberSaveable(purchase.text("id"), period) { mutableStateOf(false) }
+    var period by
+        rememberSaveable(purchase.text("id"), stateSaver = bondPaymentPeriodSaver) {
+            mutableStateOf(BondPaymentPeriod.UPCOMING)
+        }
+    var allPayments by rememberSaveable(purchase.text("id"), period.savedKey) { mutableStateOf(false) }
     LaunchedEffect(purchase.text("id")) {
         if (!model.couponTrackingAvailable && !model.notificationsLoading) model.refreshNotifications()
     }
@@ -304,18 +321,18 @@ fun BondDetailsScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     DetailHeading("Payment ledger", "Expected amounts and recorded receipts stay separate.")
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        listOf("Upcoming", "Past").forEach { option ->
+                        BondPaymentPeriod.entries.forEach { option ->
                             FilterChip(
                                 selected = period == option,
                                 onClick = { period = option },
-                                label = { AppText(option) },
+                                label = { AppText(option.savedKey) },
                             )
                         }
                     }
                 }
             }
             val dates =
-                if (period == "Upcoming") tracking.schedule.filter { it >= today }
+                if (period == BondPaymentPeriod.UPCOMING) tracking.schedule.filter { it >= today }
                 else tracking.schedule.filter { it < today }.reversed()
             if (dates.isEmpty()) item { DetailNote("No payments in this period") }
             items(if (allPayments) dates else dates.take(3), key = { "payment:$it" }) { date ->

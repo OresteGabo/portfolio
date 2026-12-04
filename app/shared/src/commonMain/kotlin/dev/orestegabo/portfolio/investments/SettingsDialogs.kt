@@ -140,18 +140,18 @@ internal fun SettingsChartStyleDialog(chartStyle: String, onSelect: (String) -> 
         text = {
             Column {
                 listOf(
-                        "area" to Icons.Outlined.AreaChart,
-                        "line" to Icons.AutoMirrored.Outlined.ShowChart,
-                        "bars" to Icons.Outlined.BarChart,
+                        PortfolioChartStyle.AREA to Icons.Outlined.AreaChart,
+                        PortfolioChartStyle.LINE to Icons.AutoMirrored.Outlined.ShowChart,
+                        PortfolioChartStyle.BARS to Icons.Outlined.BarChart,
                     )
                     .forEach { (value, icon) ->
                         Row(
                             Modifier.fillMaxWidth()
                                 .selectable(
-                                    selected = chartStyle == value,
+                                    selected = PortfolioChartStyle.fromWireOrNull(chartStyle) == value,
                                     role = Role.RadioButton,
                                     onClick = {
-                                        onSelect(value)
+                                        onSelect(value.wireValue)
                                     },
                                 )
                                 .padding(vertical = 10.dp),
@@ -159,8 +159,11 @@ internal fun SettingsChartStyleDialog(chartStyle: String, onSelect: (String) -> 
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             AppIcon(icon, null)
-                            AppText(value.replaceFirstChar { it.uppercase() }, Modifier.weight(1f))
-                            RadioButton(selected = chartStyle == value, onClick = null)
+                            AppText(value.wireValue.replaceFirstChar { it.uppercase() }, Modifier.weight(1f))
+                            RadioButton(
+                                selected = PortfolioChartStyle.fromWireOrNull(chartStyle) == value,
+                                onClick = null,
+                            )
                         }
                     }
             }
