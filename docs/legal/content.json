@@ -97,8 +97,8 @@
             "fr": "Qui est responsable"
           },
           "body": {
-            "en": "Inzira operates this invitation-only app in Rwanda and is responsible for its use of your personal data. This policy covers the app and its connected service.\n\nFor privacy questions or requests, contact {{privacy}}.",
-            "fr": "Inzira exploite cette application sur invitation au Rwanda et est responsable de l’utilisation de vos données personnelles. Cette politique concerne l’application et son service connecté.\n\nPour une question ou demande relative à vos données : {{privacy}}."
+            "en": "Inzira operates this invitation-only app in Rwanda and is responsible for its use of your personal data. This policy covers the app and its connected service. The online version is available at https://structcapital.net/inzira/privacy.\n\nFor privacy questions or requests, contact {{privacy}}.",
+            "fr": "Inzira exploite cette application sur invitation au Rwanda et est responsable de l’utilisation de vos données personnelles. Cette politique concerne l’application et son service connecté. La version en ligne est disponible sur https://structcapital.net/inzira/privacy.\n\nPour une question ou demande relative à vos données, contactez {{privacy}}."
           }
         },
         {
@@ -177,8 +177,8 @@
             "fr": "Qui peut accéder à vos informations"
           },
           "body": {
-            "en": "Your private records are available to your account and to the operator as needed to run, support and secure the service. Hosting and database providers process server data. We may disclose information when legally required or necessary to protect rights, with appropriate safeguards.\n\nThe app does not include advertising or software for tracking your activity for advertising or analytics. Infrastructure providers can retain operational and security logs.",
-            "fr": "Vos données privées sont accessibles à votre compte et au responsable lorsque cela est nécessaire à l’exploitation, à l’assistance et à la sécurité. Les prestataires d’hébergement et de base de données traitent les données serveur. Des informations peuvent être communiquées si une obligation légale ou la protection de droits l’exige, avec les garanties appropriées.\n\nL’application ne contient ni publicité ni logiciel de suivi de votre activité à des fins publicitaires ou analytiques. Les prestataires peuvent conserver des journaux opérationnels et de sécurité."
+            "en": "Your private records are available to your account and to the operator as needed to run, support and secure the service. Hosting and database providers process server data. Zoho Mail handles messages to the privacy and support addresses so Inzira can respond. We may disclose information when legally required or necessary to protect rights, with appropriate safeguards.\n\nThe app contains no ads. Infrastructure providers can retain operational and security logs. On Android, Google ML Kit processes text recognition inputs on your device. It sends app and device information, installation identifiers, usage events and performance metrics to Google for diagnostics and usage analytics. When Android push notifications are configured, Firebase Cloud Messaging processes installation identifiers and registration tokens to deliver notifications.",
+            "fr": "Vos données privées sont accessibles à votre compte et au responsable lorsque cela est nécessaire à l’exploitation, à l’assistance et à la sécurité. Les prestataires d’hébergement et de base de données traitent les données serveur. Zoho Mail traite les messages envoyés aux adresses de confidentialité et d’assistance afin qu’Inzira puisse y répondre. Des informations peuvent être communiquées si une obligation légale ou la protection de droits l’exige, avec les garanties appropriées.\n\nL’application ne contient pas de publicité. Les prestataires peuvent conserver des journaux opérationnels et de sécurité. Sur Android, Google ML Kit traite les données nécessaires à la reconnaissance du texte sur votre appareil. Il envoie à Google des informations sur l’application et l’appareil, des identifiants d’installation, des événements d’utilisation et des mesures de performance pour le diagnostic et l’analyse de l’utilisation. Lorsque les notifications push sont configurées sur Android, Firebase Cloud Messaging traite des identifiants d’installation et des jetons d’enregistrement pour les distribuer."
           }
         },
         {
@@ -187,8 +187,8 @@
             "fr": "Lieu de traitement"
           },
           "body": {
-            "en": "The service uses Vercel for hosting and Neon for data storage. Data is not guaranteed to stay in Rwanda. Processing locations and any required permissions for overseas storage or transfers still need to be confirmed by the operator.\n\nContact {{privacy}} for information about where your data is processed.",
-            "fr": "Le service utilise Vercel pour l’hébergement et Neon pour le stockage des données. Le maintien des données au Rwanda n’est pas garanti. Les lieux de traitement et les éventuelles autorisations de stockage ou de transfert à l’étranger restent à confirmer par le responsable.\n\nContactez {{privacy}} pour connaître les lieux de traitement de vos données."
+            "en": "The app’s account service is hosted on Google Cloud Run and uses Neon for data storage. Data is not guaranteed to stay in Rwanda. Processing locations and any required permissions for overseas storage or transfers still need to be confirmed by the operator.\n\nContact {{privacy}} for information about where your data is processed.",
+            "fr": "Le service de compte de l’application est hébergé sur Google Cloud Run et utilise Neon pour le stockage des données. Le maintien des données au Rwanda n’est pas garanti. Les lieux de traitement et les éventuelles autorisations de stockage ou de transfert à l’étranger restent à confirmer par le responsable.\n\nContactez {{privacy}} pour connaître les lieux de traitement de vos données."
           }
         },
         {
@@ -353,8 +353,8 @@
             "fr": "Comptes nécessitant une assistance"
           },
           "body": {
-            "en": "The main owner account and accounts managed directly by the operator do not currently have in-app deletion. Contact {{privacy}} to request access, correction, export or deletion assistance.",
-            "fr": "Le compte propriétaire principal et les comptes gérés directement par le responsable ne disposent pas actuellement de suppression dans l’application. Contactez {{privacy}} pour une demande d’accès, de rectification, d’export ou d’aide à la suppression."
+            "en": "The main owner account and accounts managed directly by the operator do not currently have in-app deletion. Contact {{privacy}} to request access, correction, export or deletion assistance. To request account deletion outside the app, visit https://structcapital.net/delete-account.",
+            "fr": "Le compte propriétaire principal et les comptes gérés directement par le responsable ne disposent pas actuellement de suppression dans l’application. Contactez {{privacy}} pour une demande d’accès, de rectification, d’export ou d’aide à la suppression. Pour demander la suppression de votre compte en dehors de l’application, rendez-vous sur https://structcapital.net/delete-account."
           }
         },
         {
