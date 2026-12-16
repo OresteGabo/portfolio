@@ -9,6 +9,7 @@ import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import android.view.WindowManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.biometric.BiometricManager
@@ -17,6 +18,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.lang.ref.WeakReference
 import java.security.KeyStore
 import java.security.MessageDigest
@@ -345,20 +349,19 @@ private class AndroidSecureSignIn(private val application: Context) : SecureSign
 @Composable
 actual fun NativePrivacyCover(protectCaptures: Boolean, protectDocument: Boolean) {
     val window = LocalContext.current.host().window
-    var inactive by remember(window) { mutableStateOf(false) }
-    val captureLayerReady = ExperimentalCaptureBackdrop.ready
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    var inactive by
+        remember(window, lifecycle) { mutableStateOf(!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) }
     fun updateProtection() {
-        // Keep the live number preference independent. Block captures until exclusion is ready.
-        // Original PDF pixels also need the full window shield while capture protection is enabled.
-        if (protectCaptureWindow(inactive) || protectCaptures && (protectDocument || !captureLayerReady))
-            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
-        else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        // The window flag protects both app content and original PDFs without changing live number visibility.
+        if (protectCaptureWindow(inactive) || protectCaptures) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
     }
-    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_PAUSE) {
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) {
         inactive = true
         updateProtection()
     }
-    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         inactive = false
         updateProtection()
     }

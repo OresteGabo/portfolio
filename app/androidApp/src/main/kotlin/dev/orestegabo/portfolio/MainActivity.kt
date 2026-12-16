@@ -115,6 +115,5 @@ class MainActivity : FragmentActivity() {
             NativePushBridge.openInbox()
         receivePdf(intent)
         setContent { App() }
-        installExperimentalCaptureLayer(this)
     }
 }

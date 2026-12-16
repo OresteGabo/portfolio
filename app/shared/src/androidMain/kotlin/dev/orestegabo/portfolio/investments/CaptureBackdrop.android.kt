@@ -18,7 +18,7 @@ import kotlin.coroutines.*
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 
-/** The optional Android host accepts live pixels only after excluding its own surface from capture. */
+/** In-memory renderer registration for instrumentation of the shared redaction overlays. */
 object ExperimentalCaptureBackdrop {
     private var renderer by mutableStateOf<((Bitmap?) -> Boolean)?>(null)
     private var attachment: Any? = null
@@ -76,10 +76,9 @@ internal fun immediateAndroidCaptureBitmap(layer: GraphicsLayer): ImageBitmap? {
     return bitmap
 }
 
-@Composable
-internal actual fun CaptureBackdropHost(enabled: Boolean, content: @Composable () -> Unit) =
-    AndroidCaptureBackdropHost(enabled, content)
+@Composable internal actual fun CaptureBackdropHost(enabled: Boolean, content: @Composable () -> Unit) = content()
 
+/** Composes shared redaction overlays with synthetic data for instrumentation only. */
 @Composable
 fun AndroidCaptureBackdropHost(enabled: Boolean, content: @Composable () -> Unit) {
     val registry = remember { CaptureBackdropRegistry() }

@@ -128,9 +128,14 @@
       "method": "validationCancelledExportAndDestructiveRestoreHavePredictableRecovery"
     },
     {
-      "flow": "capture privacy",
+      "flow": "Android window capture protection, number visibility, document preview and background transitions",
       "class": "CaptureProtectionTest",
-      "method": "unavailableCaptureLayerBlocksCapturesWithoutForcingNumbersHidden"
+      "method": "secureWindowBlocksCapturesWithoutForcingNumbersHidden"
+    },
+    {
+      "flow": "synthetic shared redaction overlays, live number visibility, touch and settled control rendering",
+      "class": "ComposeCaptureLayerTest",
+      "method": "syntheticRedactionPreservesLiveTextInputAndSettledControls"
     },
     {
       "flow": "synthetic visual matrix",

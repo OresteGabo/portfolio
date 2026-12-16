@@ -1,11 +1,7 @@
 package dev.orestegabo.portfolio.investments
 
 import android.graphics.Bitmap
-import android.os.Handler
-import android.os.Looper
 import android.view.MotionEvent
-import android.view.PixelCopy
-import android.view.SurfaceView
 import android.widget.FrameLayout
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -20,10 +16,16 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.style.TextAlign
@@ -36,22 +38,24 @@ import dev.orestegabo.portfolio.MainActivity
 import java.io.File
 import java.io.FileInputStream
 import java.net.ServerSocket
-import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.*
 import org.junit.Test
 
 @SdkSuppress(minSdkVersion = 33)
 class ComposeCaptureLayerTest {
     @Test
-    fun visibleFinancialTextIsMaskedOnlyInSystemCapturesAndOverrideRestoresNormalRendering() {
+    fun syntheticRedactionPreservesLiveTextInputAndSettledControls() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val prefs = instrumentation.targetContext.getSharedPreferences("connection", 0)
         val oldOrigin = prefs.getString("origin", null)
-        val hadExperiment = prefs.contains("experimentalCaptureLayer")
-        val oldExperiment = prefs.getBoolean("experimentalCaptureLayer", false)
         val previousLanguage = AppLanguage.preference
+        var mirroredFrame: Bitmap? = null
+        var releaseAttachment: (() -> Unit)? = null
         val server = ServerSocket(0)
         val worker = Executors.newSingleThreadExecutor()
         worker.submit {
@@ -87,11 +91,7 @@ class ComposeCaptureLayerTest {
             throw AssertionError(description)
         }
         try {
-            prefs
-                .edit()
-                .putString("origin", "http://127.0.0.1:${server.localPort}")
-                .remove("experimentalCaptureLayer")
-                .commit()
+            prefs.edit().putString("origin", "http://127.0.0.1:${server.localPort}").commit()
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 val manualMask = mutableStateOf(false)
                 val protect = mutableStateOf(true)
@@ -100,8 +100,28 @@ class ComposeCaptureLayerTest {
                 var taps = 0
                 var navigationBounds: androidx.compose.ui.geometry.Rect? = null
                 var languageBounds: androidx.compose.ui.geometry.Rect? = null
+                var ordinaryLayer: GraphicsLayer? = null
+                fun liveFrame(): Bitmap {
+                    var snapshot: Bitmap? = null
+                    scenario.onActivity { snapshot = mirroredFrame?.copy(Bitmap.Config.ARGB_8888, false) }
+                    return checkNotNull(snapshot)
+                }
+                fun ordinaryFrame(): Bitmap = runBlocking {
+                    withTimeout(5000) {
+                        withContext(Dispatchers.Main) {
+                            val snapshot = checkNotNull(ordinaryLayer).toImageBitmap().asAndroidBitmap()
+                            checkNotNull(snapshot.copy(Bitmap.Config.ARGB_8888, false))
+                        }
+                    }
+                }
                 scenario.onActivity { activity ->
                     activity.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    // This in-memory mirror receives synthetic pixels only. Production Android uses the window flag.
+                    releaseAttachment = ExperimentalCaptureBackdrop.attach { bitmap ->
+                        mirroredFrame?.recycle()
+                        mirroredFrame = bitmap?.copy(Bitmap.Config.ARGB_8888, false)
+                        bitmap == null || mirroredFrame != null
+                    }
                     AppLanguage.initialize(
                         object : ServerSettings {
                             override fun readOrigin(): String? = null
@@ -114,6 +134,8 @@ class ComposeCaptureLayerTest {
                         },
                     )
                     activity.setContent {
+                        val reference = rememberGraphicsLayer()
+                        SideEffect { ordinaryLayer = reference }
                         AndroidCaptureBackdropHost(protect.value) {
                             CompositionLocalProvider(
                                 LocalNumbersHidden provides
@@ -122,7 +144,18 @@ class ComposeCaptureLayerTest {
                                 MaterialTheme {
                                     RefreshCapturedUi(selectedTab.intValue, AppLanguage.code)
                                     Box(
-                                        Modifier.fillMaxSize().background(Color.Blue).clickable { taps++ },
+                                        Modifier.fillMaxSize()
+                                            .drawWithContent {
+                                                if (protect.value) drawContent()
+                                                else {
+                                                    // Compare settled controls in the same viewport and bitmap
+                                                    // pipeline.
+                                                    reference.record { this@drawWithContent.drawContent() }
+                                                    drawLayer(reference)
+                                                }
+                                            }
+                                            .background(Color.Blue)
+                                            .clickable { taps++ },
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         FinancialText(
@@ -166,7 +199,7 @@ class ComposeCaptureLayerTest {
                                 }
                             }
                         }
-                        NativePrivacyCover(protect.value)
+                        NativePrivacyCover(false)
                     }
                 }
                 val deadline = System.currentTimeMillis() + 7000
@@ -175,40 +208,21 @@ class ComposeCaptureLayerTest {
                     scenario.onActivity { ready = ExperimentalCaptureBackdrop.ready }
                     if (!ready) Thread.sleep(50)
                 }
-                assertTrue("Excluded live renderer must become ready", ready)
+                assertTrue("Synthetic live renderer must become ready", ready)
                 Thread.sleep(500)
                 val maskedCapture = capture()
-                val latch = CountDownLatch(1)
-                var live: Bitmap? = null
-                var copyResult = -1
-                scenario.onActivity { activity ->
-                    val root = activity.findViewById<FrameLayout>(android.R.id.content)
-                    val surface =
-                        (0 until root.childCount).map(root::getChildAt).filterIsInstance<SurfaceView>().single()
-                    live = Bitmap.createBitmap(surface.width, surface.height, Bitmap.Config.ARGB_8888)
-                    PixelCopy.request(
-                        surface,
-                        live!!,
-                        { result ->
-                            copyResult = result
-                            latch.countDown()
-                        },
-                        Handler(Looper.getMainLooper()),
-                    )
-                }
-                assertTrue(latch.await(5, TimeUnit.SECONDS))
-                assertEquals(PixelCopy.SUCCESS, copyResult)
-                assertEquals(maskedCapture.width, live!!.width)
-                assertEquals(maskedCapture.height, live!!.height)
+                val live = liveFrame()
+                assertEquals(maskedCapture.width, live.width)
+                assertEquals(maskedCapture.height, live.height)
                 File(instrumentation.targetContext.cacheDir, "capture-experiment-masked.png").outputStream().use {
                     maskedCapture.compress(Bitmap.CompressFormat.PNG, 100, it)
                 }
                 File(instrumentation.targetContext.cacheDir, "capture-experiment-live.png").outputStream().use {
-                    live!!.compress(Bitmap.CompressFormat.PNG, 100, it)
+                    live.compress(Bitmap.CompressFormat.PNG, 100, it)
                 }
                 assertTrue(
                     "Visible digits must differ from the masked capture",
-                    difference(maskedCapture, live!!) > 100,
+                    difference(maskedCapture, live) > 100,
                 )
                 scenario.onActivity { activity ->
                     val time = android.os.SystemClock.uptimeMillis()
@@ -220,7 +234,7 @@ class ComposeCaptureLayerTest {
                         }
                     }
                 }
-                assertEquals("Excluded surface must not intercept touch input", 1, taps)
+                assertEquals("Redaction overlays must not intercept touch input", 1, taps)
                 // Navigation indicator/color animations live in child graphics layers. Their
                 // final frame must be republished even when no financial amount changed.
                 scenario.onActivity { activity ->
@@ -238,28 +252,10 @@ class ComposeCaptureLayerTest {
                 }
                 assertEquals("The tapped destination must be selected", 2, selectedTab.intValue)
                 Thread.sleep(1200)
-                val navigationLatch = CountDownLatch(1)
-                var navigationLive: Bitmap? = null
-                scenario.onActivity { activity ->
-                    val root = activity.findViewById<FrameLayout>(android.R.id.content)
-                    val surface =
-                        (0 until root.childCount).map(root::getChildAt).filterIsInstance<SurfaceView>().single()
-                    navigationLive = Bitmap.createBitmap(surface.width, surface.height, Bitmap.Config.ARGB_8888)
-                    PixelCopy.request(
-                        surface,
-                        navigationLive!!,
-                        { result ->
-                            assertEquals(PixelCopy.SUCCESS, result)
-                            navigationLatch.countDown()
-                        },
-                        Handler(Looper.getMainLooper()),
-                    )
-                }
-                assertTrue(navigationLatch.await(5, TimeUnit.SECONDS))
-                val protectedTab = navigationLive!!
+                val protectedTab = liveFrame()
                 scenario.onActivity { protect.value = false }
                 Thread.sleep(500)
-                val ordinaryTab = capture()
+                val ordinaryTab = ordinaryFrame()
                 File(instrumentation.targetContext.cacheDir, "ordinary-tab.png").outputStream().use {
                     ordinaryTab.compress(Bitmap.CompressFormat.PNG, 100, it)
                 }
@@ -310,29 +306,6 @@ class ComposeCaptureLayerTest {
                 }
                 Thread.sleep(1200)
                 assertEquals("Language changes on the first tap", "fr", AppLanguage.code)
-                fun liveFrame(): Bitmap {
-                    val copied = CountDownLatch(1)
-                    var frame: Bitmap? = null
-                    var resultCode = -1
-                    scenario.onActivity { activity ->
-                        val root = activity.findViewById<FrameLayout>(android.R.id.content)
-                        val surface =
-                            (0 until root.childCount).map(root::getChildAt).filterIsInstance<SurfaceView>().single()
-                        frame = Bitmap.createBitmap(surface.width, surface.height, Bitmap.Config.ARGB_8888)
-                        PixelCopy.request(
-                            surface,
-                            frame!!,
-                            { result ->
-                                resultCode = result
-                                copied.countDown()
-                            },
-                            Handler(Looper.getMainLooper()),
-                        )
-                    }
-                    assertTrue(copied.await(5, TimeUnit.SECONDS))
-                    assertEquals(PixelCopy.SUCCESS, resultCode)
-                    return checkNotNull(frame)
-                }
                 fun colourDifference(a: Int, b: Int): Int =
                     maxOf(
                         kotlin.math.abs(android.graphics.Color.red(a) - android.graphics.Color.red(b)),
@@ -362,7 +335,7 @@ class ComposeCaptureLayerTest {
                 val protectedFrench = liveFrame()
                 scenario.onActivity { protect.value = false }
                 Thread.sleep(500)
-                val ordinaryFrench = capture()
+                val ordinaryFrench = ordinaryFrame()
                 listOf("protected" to protectedFrench, "ordinary" to ordinaryFrench).forEach { (name, bitmap) ->
                     File(instrumentation.targetContext.cacheDir, "language-$name.png").outputStream().use {
                         bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
@@ -383,7 +356,7 @@ class ComposeCaptureLayerTest {
                 val protectedEnglish = liveFrame()
                 scenario.onActivity { protect.value = false }
                 Thread.sleep(500)
-                val ordinaryEnglish = capture()
+                val ordinaryEnglish = ordinaryFrame()
                 assertTrue(
                     "A programmatic language change must also finish repainting",
                     languageDifference(protectedEnglish, ordinaryEnglish) < 100,
@@ -450,18 +423,12 @@ class ComposeCaptureLayerTest {
                 updatedCapture.recycle()
                 allowedCapture.recycle()
                 protectedAgain.recycle()
-                live!!.recycle()
+                live.recycle()
             }
         } finally {
+            instrumentation.runOnMainSync { releaseAttachment?.invoke() }
             AppLanguage.select(previousLanguage)
             prefs.edit().apply { if (oldOrigin == null) remove("origin") else putString("origin", oldOrigin) }.commit()
-            prefs
-                .edit()
-                .apply {
-                    if (hadExperiment) putBoolean("experimentalCaptureLayer", oldExperiment)
-                    else remove("experimentalCaptureLayer")
-                }
-                .commit()
             server.close()
             worker.shutdownNow()
         }

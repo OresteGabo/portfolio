@@ -24,7 +24,6 @@ androidx-testOrchestrator = "1.6.1"
 firebaseBom = "35.2.0"
 googleServices = "4.6.0"
 desugarJdk = "2.1.5"
-hiddenApiBypass = "6.2"
 pdfboxAndroid = "2.0.27.0"
 mlkitText = "16.0.1"
 
@@ -68,7 +67,6 @@ firebase-bom = { module = "com.google.firebase:firebase-bom", version.ref = "fir
 # Firebase Messaging is versioned exclusively by the BOM in the Android application.
 firebase-messaging = { module = "com.google.firebase:firebase-messaging" }
 android-desugar-jdk = { module = "com.android.tools:desugar_jdk_libs", version.ref = "desugarJdk" }
-hidden-api-bypass = { module = "org.lsposed.hiddenapibypass:hiddenapibypass", version.ref = "hiddenApiBypass" }
 
 [plugins]
 googleServices = { id = "com.google.gms.google-services", version.ref = "googleServices" }

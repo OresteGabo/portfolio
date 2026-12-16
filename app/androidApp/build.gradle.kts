@@ -71,9 +71,6 @@ dependencies {
     androidTestImplementation(libs.compose.foundation)
     androidTestImplementation(libs.compose.material3)
     coreLibraryDesugaring(libs.android.desugar.jdk)
-
-    // Capture-only exclusion is needed in both APK variants; unsupported devices use FLAG_SECURE.
-    implementation(libs.hidden.api.bypass)
 }
 
 android {
