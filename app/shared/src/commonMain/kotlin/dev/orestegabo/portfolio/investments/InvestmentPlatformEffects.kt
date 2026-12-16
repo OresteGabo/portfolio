@@ -2,6 +2,7 @@ package dev.orestegabo.portfolio.investments
 
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import kotlinx.datetime.LocalDate
 
 // Platform integration effects are separate from screen ordering and navigation state.
 
@@ -75,6 +76,49 @@ internal fun NotificationRouteEffects(model: PortfolioModel, tab: String, openNo
     }
     LaunchedEffect(tab, model.user, model.locked) {
         if (tab == "Notifications" && model.user != null && !model.locked) model.refreshNotifications()
+    }
+}
+
+@Composable
+internal fun RecapNotificationEffect(model: PortfolioModel, today: LocalDate) {
+    val workspace =
+        model.investmentRecapWorkspace?.takeIf {
+            model.user != null &&
+                !model.isGuest &&
+                model.notificationSettingsAvailable &&
+                model.notificationPreferenceEnabled("reports")
+        }
+    val historyAvailable = model.investmentRecapHistoryAvailable
+    val idle = !model.busy && !model.portfolioSyncing
+    val offline = model.viewingSavedPortfolio
+    var archiveLoaded by remember(workspace, today.year) { mutableStateOf(false) }
+    var currentHistoryPrepared by remember(workspace, today.year) { mutableStateOf(false) }
+    var historyRequested by remember(workspace, today.year) { mutableStateOf(false) }
+    LaunchedEffect(model, workspace, today.year, historyAvailable, idle, offline) {
+        if (workspace == null || !idle) return@LaunchedEffect
+        val canPrepareHistory = historyAvailable && !offline
+        if (!archiveLoaded || (canPrepareHistory && !currentHistoryPrepared)) {
+            if (!model.prepareInvestmentRecaps(today)) return@LaunchedEffect
+            archiveLoaded = true
+            if (canPrepareHistory) currentHistoryPrepared = true
+        }
+        if (
+            model.investmentRecapWorkspace != workspace ||
+                model.busy ||
+                model.portfolioSyncing ||
+                !model.notificationSettingsAvailable ||
+                !model.notificationPreferenceEnabled("reports")
+        )
+            return@LaunchedEffect
+        if (
+            !offline &&
+                !historyAvailable &&
+                !historyRequested &&
+                model.investmentRecaps?.latestNotice?.year != today.year - 1
+        ) {
+            historyRequested = true
+            model.loadInvestmentRecapHistory()
+        }
     }
 }
 

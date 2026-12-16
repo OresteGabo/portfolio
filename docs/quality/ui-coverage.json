@@ -23,6 +23,16 @@
       "method": "yearlyAndMonthlyChoicesRememberAmountsAndUpdateTheDashboardWithoutChangingHoldings"
     },
     {
+      "flow": "automatic entry to the year-end film, play, pause, sound controls, accessible seeking and replay, treasury purchases, two RSE company spotlights and their grouped summary, a confirmed annual goal and unfinished monthly target, archived results after editing the current goal, system Back and close, and financial details concealed in privacy mode",
+      "class": "InvestmentYearRecapUiTest",
+      "method": "investingOpensYearEndStoryAndReplaysItWithNumbersHidden"
+    },
+    {
+      "flow": "signed-in recap becomes available in Notifications from the portfolio, opens the exact saved year, and clears its unread count",
+      "class": "InvestmentYearRecapUiTest",
+      "method": "notificationOpensTheSavedRecapFromThePortfolio"
+    },
+    {
       "flow": "owner account estimated net worth, expandable principal/share breakdown, legacy unavailable state and number privacy",
       "class": "OwnerAccountValuationTest",
       "method": "ownerAccountsShowSeparateTotalsExpandableBreakdownsAndRespectNumberHiding"

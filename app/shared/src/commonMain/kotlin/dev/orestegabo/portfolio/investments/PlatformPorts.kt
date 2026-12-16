@@ -46,6 +46,10 @@ interface ServerSettings {
 
     fun writeInvestmentGoal(account: String, goal: String) {}
 
+    fun investmentRecapStorage(workspace: String): GuestSnapshotStorage? = null
+
+    suspend fun deleteInvestmentRecapStorage(workspace: String) {}
+
     fun forgetMonthlyTarget(account: String) {}
 
     fun readMonthlyTarget(account: String): Long? = null

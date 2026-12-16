@@ -69,6 +69,29 @@ class AccountReadLifecycleTest {
     }
 
     @Test
+    fun recapHistoryDistinguishesUnavailableAndUnsupportedPendingOrders() = runTest {
+        val data = PendingData()
+        val orders = PortfolioShareOrders({ data }) {}
+        assertFalse(orders.historyAvailable)
+
+        data.enqueue().completeExceptionally(ApiException(404, "unsupported"))
+        orders.reload()
+        assertFalse(orders.available)
+        assertTrue(orders.historyAvailable)
+
+        data.enqueue().completeExceptionally(ApiException(503, "temporary failure"))
+        orders.reload()
+        assertFalse(orders.historyAvailable)
+
+        data.enqueue().complete(response("pending-order"))
+        orders.reload()
+        assertTrue(orders.historyAvailable)
+        assertTrue(orders.available)
+        orders.clear()
+        assertFalse(orders.historyAvailable)
+    }
+
+    @Test
     fun clearedStatementsCannotBeRestoredByALateListRead() = runTest {
         val data = PendingData()
         val statements = PortfolioStatements({ data }) {}

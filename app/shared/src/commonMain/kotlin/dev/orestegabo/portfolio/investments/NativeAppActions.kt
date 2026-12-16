@@ -14,6 +14,11 @@ object NativeAppActions {
         return true
     }
 
+    /** Called by the iOS debug host when it launches directly into the recap preview. */
+    fun requestRecapPreview() {
+        pending = "preview-recap"
+    }
+
     fun take(): String? = pending.also { pending = null }
 
     fun clear() {

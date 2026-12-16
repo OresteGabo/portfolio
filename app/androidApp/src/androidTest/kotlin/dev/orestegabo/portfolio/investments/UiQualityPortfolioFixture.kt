@@ -17,6 +17,7 @@ internal class UiQualityPortfolioFixture(
     accountRecords: List<JsonRecord> = emptyList(),
     notificationRecords: List<JsonRecord> = emptyList(),
     calendarRecords: List<JsonRecord> = emptyList(),
+    private val recapStorage: GuestSnapshotStorage? = null,
 ) : AutoCloseable {
     val settings =
         object : ServerSettings {
@@ -27,6 +28,8 @@ internal class UiQualityPortfolioFixture(
             override fun readLanguage() = "en"
 
             override fun readScreenCaptureAllowed() = true
+
+            override fun investmentRecapStorage(workspace: String): GuestSnapshotStorage? = recapStorage
         }
     private var alerts = notificationRecords
     var bulkReadFailure = false

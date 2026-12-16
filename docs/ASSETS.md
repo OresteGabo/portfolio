@@ -8,3 +8,6 @@
 - The supplied AI dashboard is a layout reference only; its illustrative financial figures, performance graph, notification controls and profile badge are not app data.
 
 - `logo_mtn.png` and `logo_equity.png`: supplied separately by the user as `New-mtn-logo.jpg` and `equity-bank-logo.png`. Optimized for shared app resources and mapped to MTNR/MTN and EQTY/Equity, respectively.
+
+- `logo_rse.jpg` identifies the Rwanda Stock Exchange in the investment recap. The original, unaltered image is listed as public domain on [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Rwanda_Stock_Exchange_(RSE).jpg).
+- `logo_uchumi.png` identifies Uchumi (USL). The original, unaltered wordmark is listed as public domain on [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Logo-Uchumi.png).

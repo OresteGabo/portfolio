@@ -100,6 +100,12 @@ actual fun rememberServerSettings(): ServerSettings = remember {
             NSUserDefaults.standardUserDefaults.setObject(goal, forKey = "portfolio.investmentGoal:$account")
         }
 
+        override fun investmentRecapStorage(workspace: String) =
+            IosGuestSnapshotStorage(investmentRecapStoreName(workspace), directoryName = "GoalRecaps")
+
+        override suspend fun deleteInvestmentRecapStorage(workspace: String) =
+            investmentRecapStorage(workspace).delete()
+
         override fun forgetInvestmentGoal(account: String) {
             forgetMonthlyTarget(account)
             NSUserDefaults.standardUserDefaults.removeObjectForKey("portfolio.investmentGoal:$account")

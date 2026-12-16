@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ShowChart
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Calculate
 import androidx.compose.material.icons.outlined.Info
@@ -26,8 +27,10 @@ import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -38,6 +41,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import kotlinx.datetime.LocalDate
 
 @Composable
 fun SettingsScreen(
@@ -59,6 +63,10 @@ fun SettingsScreen(
     page: String? = null,
     openPage: (String?) -> Unit = {},
     search: String = "",
+    recapToday: LocalDate = Today,
+    presentedRecapYear: Int? = null,
+    openRecap: ((Int) -> Unit)? = null,
+    openLaunchRecap: ((InvestmentYearRecap?) -> Unit)? = null,
 ) {
     val actions = LocalNativeActions.current
     val keyboard = LocalSoftwareKeyboardController.current
@@ -85,6 +93,77 @@ fun SettingsScreen(
     var password by remember { mutableStateOf("") }
     var deletionPassword by remember { mutableStateOf("") }
     var dialog by rememberSaveable { mutableStateOf<String?>(null) }
+    val recapWorkspace = model.investmentRecapWorkspace.takeIf { currentPage == "investing" && openRecap != null }
+    val recaps = model.investmentRecaps.takeIf { recapWorkspace != null }
+    val historyComplete = model.investmentRecapHistoryAvailable
+    val savedPortfolio = model.viewingSavedPortfolio
+    val portfolioSyncing = model.portfolioSyncing
+    val busy = model.busy
+    val launchRequested = openLaunchRecap != null
+    val year = recapToday.year
+    var requestedHistory by remember(recapWorkspace, year) { mutableStateOf(false) }
+    var archiveFailed by remember(recapWorkspace, year) { mutableStateOf(false) }
+    var preparingRecaps by remember(recapWorkspace, year) { mutableStateOf(false) }
+    var recapRetry by remember(recapWorkspace, year) { mutableIntStateOf(0) }
+    val needsHistory =
+        recapWorkspace != null &&
+            !historyComplete &&
+            !savedPortfolio &&
+            (launchRequested || recaps?.recaps?.any { it.year == year - 1 } != true)
+
+    LaunchedEffect(needsHistory, busy, portfolioSyncing, recaps, archiveFailed, recapRetry) {
+        if (needsHistory && !requestedHistory && !busy && !portfolioSyncing && recaps != null && !archiveFailed) {
+            requestedHistory = true
+            model.loadInvestmentRecapHistory()
+        }
+    }
+    LaunchedEffect(recapWorkspace, year, historyComplete, savedPortfolio, portfolioSyncing, busy, recapRetry) {
+        if (recapWorkspace != null) {
+            preparingRecaps = true
+            try {
+                archiveFailed = !model.prepareInvestmentRecaps(recapToday)
+            } finally {
+                preparingRecaps = false
+            }
+        }
+    }
+    val numbersHidden = LocalNumbersHidden.current
+    LaunchedEffect(recaps, presentedRecapYear, year, dialog, numbersHidden, launchRequested) {
+        val latest = recaps?.recaps?.firstOrNull { it.year == year - 1 }
+        if (
+            latest != null &&
+                (presentedRecapYear ?: Int.MIN_VALUE) < latest.year &&
+                (recaps.lastPresentedYear ?: Int.MIN_VALUE) < latest.year &&
+                dialog == null &&
+                !numbersHidden &&
+                !launchRequested
+        )
+            openRecap?.invoke(latest.year)
+    }
+    LaunchedEffect(
+        recapToday,
+        recapWorkspace,
+        launchRequested,
+        recaps,
+        historyComplete,
+        savedPortfolio,
+        portfolioSyncing,
+        busy,
+        requestedHistory,
+        preparingRecaps,
+        archiveFailed,
+        dialog,
+    ) {
+        val open = openLaunchRecap ?: return@LaunchedEffect
+        if (recapWorkspace == null || busy || portfolioSyncing || preparingRecaps || dialog != null)
+            return@LaunchedEffect
+        if (recaps == null && !archiveFailed) return@LaunchedEffect
+        if (!historyComplete && !savedPortfolio && !archiveFailed && !requestedHistory) return@LaunchedEffect
+        val preview = model.previewInvestmentRecap(recapToday)
+        if (recapWorkspace != model.investmentRecapWorkspace || model.locked) return@LaunchedEffect
+        val recordedActivity = preview?.takeIf { it.invested > 0.0 || it.purchases?.hasActivity == true }
+        open(recordedActivity ?: recaps?.recaps?.firstOrNull() ?: preview)
+    }
     var ownerSection by rememberSaveable { mutableStateOf<String?>(null) }
     val administration = remember(model) { PortfolioAdministration({ model.api }, model::action) }
     var publisherChange by remember { mutableStateOf<JsonRecord?>(null) }
@@ -236,6 +315,45 @@ fun SettingsScreen(
                             onEditGoal = { dialog = "investmentTarget" },
                         )
                     }
+                if (currentPage == "investing") {
+                    val reviews = recaps?.recaps.orEmpty().filter { it.year < year }
+                    val historyLoading =
+                        needsHistory && !archiveFailed && (busy || portfolioSyncing || !requestedHistory)
+                    val historyFailed = needsHistory && requestedHistory && !historyLoading
+                    if (reviews.isNotEmpty() || preparingRecaps || historyLoading || historyFailed || archiveFailed)
+                        item {
+                            SettingsSection("Your year in Inzira") {
+                                reviews.forEach { recap ->
+                                    SettingsRow(
+                                        Icons.AutoMirrored.Outlined.ShowChart,
+                                        "Replay ${recap.year} recap",
+                                        onClick = { openRecap?.invoke(recap.year) },
+                                    )
+                                }
+                                if (preparingRecaps || historyLoading) {
+                                    AppText(
+                                        "Preparing your year in review…",
+                                        Modifier.padding(16.dp),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                    )
+                                } else if (historyFailed || archiveFailed) {
+                                    AppText(
+                                        "Year in review is unavailable.",
+                                        Modifier.padding(horizontal = 16.dp),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                    )
+                                    SettingsRow(
+                                        Icons.AutoMirrored.Outlined.ShowChart,
+                                        "Load year in review",
+                                        onClick = {
+                                            requestedHistory = false
+                                            recapRetry++
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                }
                 if (currentPage == "security" && !model.isGuest)
                     item {
                         SettingsSecuritySection(

@@ -73,6 +73,12 @@ actual fun rememberServerSettings(): ServerSettings {
                 prefs.edit().putString("investmentGoal:$account", goal).apply()
             }
 
+            override fun investmentRecapStorage(workspace: String) =
+                AndroidGuestSnapshotStorage(context, investmentRecapStoreName(workspace), directoryName = "goal-recaps")
+
+            override suspend fun deleteInvestmentRecapStorage(workspace: String) =
+                investmentRecapStorage(workspace).delete()
+
             override fun forgetInvestmentGoal(account: String) {
                 forgetMonthlyTarget(account)
                 prefs.edit().remove("investmentGoal:$account").apply()

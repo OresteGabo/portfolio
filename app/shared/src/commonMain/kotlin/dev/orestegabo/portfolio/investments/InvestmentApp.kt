@@ -49,6 +49,18 @@ private val purchaseRecordIdPattern = Regex("[A-Za-z0-9_-]{1,120}")
 @Composable
 fun InvestmentApp(model: PortfolioModel) {
     val formBackDispatcher = remember { FormBackDispatcher() }
+    val recapToday = rememberBondCalendarToday()
+    val recapWorkspace = model.investmentRecapWorkspace
+    val recapGoal = model.investmentGoal
+    var recapYear by rememberSaveable(recapWorkspace) { mutableStateOf<Int?>(null) }
+    var recapOpenedFromInbox by rememberSaveable(recapWorkspace) { mutableStateOf(false) }
+    var presentedRecapYear by rememberSaveable(recapWorkspace) { mutableStateOf<Int?>(null) }
+    var launchRecapRequested by remember(model) { mutableStateOf(false) }
+    var launchRecap by remember(recapWorkspace) { mutableStateOf<InvestmentYearRecap?>(null) }
+    LaunchedEffect(model, recapWorkspace, recapGoal, recapToday.year, recapToday.month, model.viewingSavedPortfolio) {
+        if (recapWorkspace != null) model.recordInvestmentRecapGoal(recapToday)
+    }
+    RecapNotificationEffect(model, recapToday)
     var privacyHintVisible by remember { mutableStateOf(false) }
     val privacyHintText = localized("To show numbers, turn off Hide numbers in Settings.")
     val showPrivacyHint: () -> Unit =
@@ -76,6 +88,14 @@ fun InvestmentApp(model: PortfolioModel) {
     var settingsSearch by rememberSaveable(model.origin, model.user?.text("id"), model.guestPath) { mutableStateOf("") }
     var settingsSearchOpen by
         rememberSaveable(model.origin, model.user?.text("id"), model.guestPath) { mutableStateOf(false) }
+    LaunchedEffect(tab, settingsPage) {
+        if (tab != AppDestination.SETTINGS || settingsPage != "investing") {
+            recapYear = null
+            recapOpenedFromInbox = false
+            launchRecapRequested = false
+            launchRecap = null
+        }
+    }
     LaunchedEffect(tab, model.locked) {
         if (tab != AppDestination.SETTINGS || model.locked) {
             settingsSearchOpen = false
@@ -283,6 +303,7 @@ fun InvestmentApp(model: PortfolioModel) {
         model.user,
         model.isGuest,
         model.portfolioReady,
+        model.portfolioSyncing,
         model.locked,
         model.busy,
         introductionRequested,
@@ -293,12 +314,15 @@ fun InvestmentApp(model: PortfolioModel) {
         shareOrderEditor,
         pendingEntry,
         model.documentPreview,
+        recapWorkspace,
     ) {
         val requested = NativeAppActions.pending
         val ready = model.user != null || (model.isGuest && !model.sampleGuest && model.portfolioReady)
+        val recapReady = requested != "preview-recap" || (!model.portfolioSyncing && recapWorkspace != null)
         if (
             requested != null &&
                 ready &&
+                recapReady &&
                 !model.locked &&
                 !model.busy &&
                 !introductionRequested &&
@@ -322,6 +346,11 @@ fun InvestmentApp(model: PortfolioModel) {
                 "import-pdf" -> {
                     showImportConversation()
                     beginDocumentImport()
+                }
+                "preview-recap" -> {
+                    tab = AppDestination.SETTINGS
+                    settingsPage = "investing"
+                    launchRecapRequested = true
                 }
             }
         }
@@ -425,6 +454,21 @@ fun InvestmentApp(model: PortfolioModel) {
             confirmationTarget = null
             imported(review)
         }
+    fun openArchivedRecap(year: Int, fromInbox: Boolean = false) {
+        if (model.locked || model.investmentRecaps?.recaps?.any { it.year == year } != true) {
+            model.message = "Year in review is unavailable."
+            return
+        }
+        tab = AppDestination.SETTINGS
+        settingsPage = "investing"
+        launchRecapRequested = false
+        launchRecap = null
+        recapOpenedFromInbox = fromInbox
+        recapYear = year
+        presentedRecapYear = maxOf(year, presentedRecapYear ?: Int.MIN_VALUE)
+        model.markInvestmentRecapPresented(year)
+    }
+
     fun openNotification(item: JsonRecord) {
         when (notificationDestination(item)) {
             NotificationDestination.CALENDAR -> openCalendarAt(calendarDate(item.text("dueDate")))
@@ -452,6 +496,8 @@ fun InvestmentApp(model: PortfolioModel) {
             }
             NotificationDestination.TARGET -> notificationPanel = NotificationPanel.TARGET
             NotificationDestination.REPORT -> notificationPanel = NotificationPanel.REPORT
+            NotificationDestination.RECAP ->
+                recapNotificationYear(item)?.let { openArchivedRecap(it, fromInbox = true) }
             null -> Unit
         }
     }
@@ -534,6 +580,36 @@ fun InvestmentApp(model: PortfolioModel) {
                     simulator ||
                     investmentTools ||
                     education
+            val activeRecap = launchRecap ?: model.investmentRecaps?.recaps?.firstOrNull { it.year == recapYear }
+            if (
+                activeRecap != null &&
+                    !childScreen &&
+                    !model.locked &&
+                    !showGuestChoice &&
+                    tab == AppDestination.SETTINGS &&
+                    settingsPage == "investing"
+            ) {
+                val closeRecap = {
+                    recapYear = null
+                    launchRecap = null
+                    if (recapOpenedFromInbox) {
+                        recapOpenedFromInbox = false
+                        settingsPage = null
+                        openNotificationInbox()
+                    }
+                }
+                if (launchRecap != null) {
+                    LaunchedEffect(activeRecap) { println("Inzira recap ready for playback") }
+                }
+                PlatformSystemBarAppearance(dark)
+                PlatformBackHandler(true, closeRecap)
+                InvestmentYearRecapScreen(
+                    activeRecap,
+                    onClose = closeRecap,
+                    yearToDate = launchRecap != null && activeRecap.year == recapToday.year,
+                )
+                return@MaterialTheme
+            }
             val settingsNested = tab == AppDestination.SETTINGS && settingsPage != null
             val settingsHome =
                 tab == AppDestination.SETTINGS &&
@@ -1121,6 +1197,20 @@ fun InvestmentApp(model: PortfolioModel) {
                                     page = settingsPage,
                                     openPage = { settingsPage = it },
                                     search = settingsSearch,
+                                    recapToday = recapToday,
+                                    presentedRecapYear = presentedRecapYear,
+                                    openRecap = { year -> openArchivedRecap(year) },
+                                    openLaunchRecap =
+                                        if (launchRecapRequested) {
+                                            { recap ->
+                                                launchRecapRequested = false
+                                                launchRecap = recap
+                                                if (recap != null) {
+                                                    presentedRecapYear =
+                                                        maxOf(recap.year, presentedRecapYear ?: Int.MIN_VALUE)
+                                                }
+                                            }
+                                        } else null,
                                 )
                             editor != null -> PurchaseEditor(model, editor!!, { editor = null })
                             shareOrderEditor != null ->

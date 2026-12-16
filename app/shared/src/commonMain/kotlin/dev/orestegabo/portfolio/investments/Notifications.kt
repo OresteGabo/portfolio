@@ -248,6 +248,8 @@ internal fun JsonRecord.withDeviceIdentity(): JsonRecord = apply {
 @Composable
 private fun GeneralNotificationCard(model: PortfolioModel, item: JsonRecord, open: (JsonRecord) -> Unit) {
     val kind = NotificationKind.fromWireOrNull(item.text("kind"))
+    val destination = notificationDestination(item)
+    val recapYear = recapNotificationYear(item)
     val received =
         if (kind == NotificationKind.COUPONS)
             model.couponReceipt(item.text("purchaseId"), item.text("dueDate"))?.optBoolean("received")
@@ -279,7 +281,7 @@ private fun GeneralNotificationCard(model: PortfolioModel, item: JsonRecord, ope
                 if (item.text("goalPeriod") == "yearly") "Yearly goal reached" else "Monthly target reached"
             NotificationKind.REPORTS -> "Portfolio report saved."
             NotificationKind.SECURITY -> "New device signed in"
-            else -> "Notifications"
+            else -> recapYear?.let { "Your $it recap is ready" } ?: "Notifications"
         }
     val icon =
         when (kind) {
@@ -291,10 +293,13 @@ private fun GeneralNotificationCard(model: PortfolioModel, item: JsonRecord, ope
             NotificationKind.REPORTS -> Icons.Outlined.Description
             NotificationKind.TARGETS -> Icons.Outlined.Flag
             NotificationKind.SECURITY -> Icons.Outlined.Security
-            else -> Icons.Outlined.Notifications
+            else -> if (recapYear != null) Icons.Outlined.PlayArrow else Icons.Outlined.Notifications
         }
     Card(
-        onClick = { model.readNotification(item.text("id")) },
+        onClick = {
+            model.readNotification(item.text("id"))
+            if (destination == NotificationDestination.RECAP) open(item)
+        },
         colors =
             CardDefaults.cardColors(
                 containerColor =
@@ -373,7 +378,7 @@ private fun GeneralNotificationCard(model: PortfolioModel, item: JsonRecord, ope
                         AppText("Confirm received")
                     }
             } else
-                notificationDestination(item)?.let { destination ->
+                destination?.let { destination ->
                     TextButton(
                         enabled = !model.busy,
                         onClick = {

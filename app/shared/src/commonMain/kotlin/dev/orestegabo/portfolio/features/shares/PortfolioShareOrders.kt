@@ -13,14 +13,24 @@ internal class PortfolioShareOrders(
     private val currentApi: () -> PortfolioDataApi,
     private val publishOrders: (List<JsonRecord>) -> Unit,
 ) {
+    private enum class Availability {
+        UNKNOWN,
+        AVAILABLE,
+        UNSUPPORTED,
+    }
+
     private val api
         get() = currentApi()
 
     var orders by mutableStateOf<List<JsonRecord>>(emptyList())
         private set
 
-    var available by mutableStateOf(false)
-        private set
+    private var availability by mutableStateOf(Availability.UNKNOWN)
+    val available: Boolean
+        get() = availability == Availability.AVAILABLE
+
+    val historyAvailable: Boolean
+        get() = availability != Availability.UNKNOWN
 
     private var refreshGeneration = 0L
 
@@ -34,19 +44,19 @@ internal class PortfolioShareOrders(
             if (!ownsRefresh()) return
             orders = JsonRecord.readOnlyList(response.rows("orders"))
             publishOrders(orders)
-            available = true
+            availability = Availability.AVAILABLE
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: ApiException) {
             if (!ownsRefresh()) return
             if (failure.status == 401) throw failure
-            available = false
-            if (failure.status in listOf(404, 405)) {
+            availability = if (failure.status in listOf(404, 405)) Availability.UNSUPPORTED else Availability.UNKNOWN
+            if (availability == Availability.UNSUPPORTED) {
                 orders = emptyList()
                 publishOrders(orders)
             }
         } catch (_: Exception) {
-            if (ownsRefresh()) available = false
+            if (ownsRefresh()) availability = Availability.UNKNOWN
         }
     }
 
@@ -68,7 +78,7 @@ internal class PortfolioShareOrders(
 
     internal fun restoreCached(rows: List<JsonRecord>) {
         orders = JsonRecord.readOnlyList(rows)
-        available = true
+        availability = Availability.AVAILABLE
         publishOrders(orders)
     }
 
@@ -76,6 +86,6 @@ internal class PortfolioShareOrders(
         ++refreshGeneration
         orders = emptyList()
         publishOrders(orders)
-        available = false
+        availability = Availability.UNKNOWN
     }
 }

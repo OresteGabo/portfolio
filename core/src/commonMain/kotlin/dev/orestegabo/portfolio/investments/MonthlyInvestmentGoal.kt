@@ -4,6 +4,10 @@ import kotlinx.datetime.LocalDate
 
 const val DEFAULT_MONTHLY_INVESTMENT_TARGET = 100_000L
 
+internal val confirmedBondContributionStatuses =
+    setOf(InvestmentStatus.ACTIVE, InvestmentStatus.SOLD, InvestmentStatus.MATURED)
+internal val confirmedShareContributionStatuses = setOf(InvestmentStatus.ACTIVE, InvestmentStatus.SOLD)
+
 fun validInvestmentTarget(amount: Long) = amount in 1..1_000_000_000_000L
 
 data class MonthlyInvestmentProgress(
@@ -71,14 +75,12 @@ fun monthlyInvestmentProgress(
             addends =
                 bonds
                     .filter {
-                        InvestmentStatus.fromWireOrNull(it.text("status")) in
-                            listOf(InvestmentStatus.ACTIVE, InvestmentStatus.SOLD, InvestmentStatus.MATURED)
+                        InvestmentStatus.fromWireOrNull(it.text("status")) in confirmedBondContributionStatuses
                     }
                     .map { it.bondCashCost().amount() } +
                     shares
                         .filter {
-                            InvestmentStatus.fromWireOrNull(it.text("status")) in
-                                listOf(InvestmentStatus.ACTIVE, InvestmentStatus.SOLD)
+                            InvestmentStatus.fromWireOrNull(it.text("status")) in confirmedShareContributionStatuses
                         }
                         .map { it.optDouble("netAmountPayable", 0.0).amount() },
         )

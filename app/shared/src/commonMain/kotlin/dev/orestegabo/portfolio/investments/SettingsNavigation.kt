@@ -151,7 +151,7 @@ internal fun searchSettings(
             val aliases =
                 when (label) {
                     "Investment goal" ->
-                        "Monthly Yearly target ${translate("Monthly")} ${translate("Yearly")} ${translate("Edit investment goal")}"
+                        "Monthly Yearly target recap ${translate("Monthly")} ${translate("Yearly")} ${translate("Edit investment goal")} ${translate("Year-end recap · {0}")}"
                     "Secure sign-in" -> "biometric fingerprint Face ID Touch ID"
                     "Notification preferences" -> "reminders coupon categories ${translate("Reminders")}"
                     "Portfolio report" -> "PDF export ${translate("PDF export")}"

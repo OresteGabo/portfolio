@@ -1,6 +1,7 @@
 package dev.orestegabo.portfolio.investments
 
 import kotlin.test.*
+import kotlinx.datetime.LocalDate
 
 class NotificationRoutingTest {
     private fun event(kind: String) =
@@ -53,6 +54,18 @@ class NotificationRoutingTest {
         assertNull(notificationDestination(event("documents").put("statementId", "../auth/session")))
         assertNull(notificationDestination(event("coupons").put("dueDate", "2027-02-30")))
         assertNull(notificationDestination(event("security").put("id", "")))
+    }
+
+    @Test
+    fun recapNotificationOnlyOpensItsExactCompletedYear() {
+        val notification = InvestmentRecapNotice(2025, LocalDate(2026, 1, 1)).toNotification()
+        assertEquals(NotificationDestination.RECAP, notificationDestination(notification))
+        assertEquals(2025, recapNotificationYear(notification))
+        assertFalse(notification.has("amount"))
+        assertFalse(notification.has("url"))
+        assertNull(notificationDestination(JsonRecord(notification.toString()).put("recapYear", 2024)))
+        assertNull(notificationDestination(JsonRecord(notification.toString()).put("id", "unrelated")))
+        assertNull(notificationDestination(JsonRecord(notification.toString()).put("date", "2025-12-31")))
     }
 
     @Test

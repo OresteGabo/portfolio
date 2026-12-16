@@ -194,7 +194,7 @@ fun InvestmentGoalBreakdown(model: PortfolioModel) {
 
 /** Pending contributions are a lighter portion of the same goal, not confirmed purchases. */
 @Composable
-internal fun InvestmentGoalProgressBar(progress: MonthlyInvestmentProgress) {
+internal fun InvestmentGoalProgressBar(progress: MonthlyInvestmentProgress, reveal: Float = 1f) {
     val primary = MaterialTheme.colorScheme.primary
     val track = MaterialTheme.colorScheme.surfaceVariant
     androidx.compose.foundation.Canvas(
@@ -205,9 +205,9 @@ internal fun InvestmentGoalProgressBar(progress: MonthlyInvestmentProgress) {
         drawRect(track)
         drawRect(
             primary.copy(alpha = .35f),
-            size = androidx.compose.ui.geometry.Size(size.width * progress.fraction, size.height),
+            size = androidx.compose.ui.geometry.Size(size.width * reveal * progress.fraction, size.height),
         )
         val confirmed = (progress.confirmed / progress.target).coerceIn(0.0, 1.0).toFloat()
-        drawRect(primary, size = androidx.compose.ui.geometry.Size(size.width * confirmed, size.height))
+        drawRect(primary, size = androidx.compose.ui.geometry.Size(size.width * reveal * confirmed, size.height))
     }
 }

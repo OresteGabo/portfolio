@@ -18,6 +18,7 @@ import kotlin.time.TimeSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -25,6 +26,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.LocalDate
 
@@ -120,6 +122,7 @@ class PortfolioModel(
         guestWrite(
             {
                 guestWorkspace.dropPortfolio()
+                investmentRecapArchive.delete("guest")
                 requireNotNull(guestRepository).deleteAll()
             },
         ) {
@@ -254,6 +257,7 @@ class PortfolioModel(
     private var offlineSession by mutableStateOf(false)
     private var cacheAccountId: String? = null
     private val accountCache = AccountPortfolioCache(vault as? ProtectedAccountPortfolio, importWorkDispatcher)
+    private val investmentRecapArchive = InvestmentRecapArchive(settings, reportWorkDispatcher)
     private var activeApi: PortfolioSessionApi? = null
 
     private fun guardAccountApi(client: PortfolioSessionApi) = SavedPortfolioApi(client) { offlineSession }
@@ -653,11 +657,27 @@ class PortfolioModel(
     val notificationDate
         get() = notificationCenter.notificationDate
 
-    val notifications
-        get() = notificationCenter.notifications
+    internal val currentRecapNotification: JsonRecord?
+        get() =
+            investmentRecaps
+                ?.latestNotice
+                ?.takeIf {
+                    user != null &&
+                        !isGuest &&
+                        notificationSettingsAvailable &&
+                        notificationPreferenceEnabled("reports")
+                }
+                ?.toNotification()
+
+    val notifications: List<JsonRecord>
+        get() {
+            val recap = currentRecapNotification ?: return notificationCenter.notifications
+            return (listOf(recap) + notificationCenter.notifications).distinctBy { it.text("id") }
+        }
 
     val unreadNotifications
-        get() = notificationCenter.unreadNotifications
+        get() =
+            notificationCenter.unreadNotifications + if (currentRecapNotification?.optBoolean("read") == false) 1 else 0
 
     val notificationNextBefore
         get() = notificationCenter.notificationNextBefore
@@ -704,9 +724,21 @@ class PortfolioModel(
 
     fun moreNotifications() = notificationCenter.moreNotifications()
 
-    fun markAllNotificationsAsRead() = notificationCenter.markAllAsRead()
+    fun markAllNotificationsAsRead() {
+        currentRecapNotification?.let { readNotification(it.text("id")) }
+        notificationCenter.markAllAsRead()
+    }
 
-    fun readNotification(id: String) = notificationCenter.readNotification(id)
+    fun readNotification(id: String) {
+        if (!id.startsWith(RECAP_NOTIFICATION_ID_PREFIX)) {
+            notificationCenter.readNotification(id)
+        } else {
+            currentRecapNotification
+                ?.takeIf { it.text("id") == id && !it.optBoolean("read") }
+                ?.let(::recapNotificationYear)
+                ?.let(::markRecapNoticeRead)
+        }
+    }
 
     suspend fun syncPushDevice() = notificationCenter.syncPushDevice()
 
@@ -869,6 +901,97 @@ class PortfolioModel(
         else if (investmentGoal.period == InvestmentGoalPeriod.YEARLY)
             yearlyInvestmentProgress(portfolio, Today.year, investmentGoal.yearlyAmount, Today)
         else monthlyTargetProgress()
+
+    private var deletingInvestmentRecapAccount by mutableStateOf<String?>(null)
+    internal val investmentRecapWorkspace: InvestmentRecapWorkspace?
+        get() {
+            if (locked || sampleGuest || !portfolioReady) return null
+            if (isGuest)
+                return guestPortfolio
+                    ?.metadata
+                    ?.text("createdAt")
+                    ?.takeIf { it.isNotBlank() }
+                    ?.let { InvestmentRecapWorkspace("guest", it) }
+            return targetAccount()
+                ?.takeUnless { it == deletingInvestmentRecapAccount }
+                ?.let { InvestmentRecapWorkspace(it) }
+        }
+
+    internal val investmentRecapHistoryAvailable: Boolean
+        get() = historyComplete && (isGuest || pendingShareOrders.historyAvailable)
+
+    private var recapArchiveState by mutableStateOf<Pair<InvestmentRecapWorkspace, InvestmentRecapArchiveView>?>(null)
+    internal val investmentRecaps: InvestmentRecapArchiveView?
+        get() = recapArchiveState?.takeIf { (workspace, _) -> workspace == investmentRecapWorkspace }?.second
+
+    internal suspend fun recordInvestmentRecapGoal(today: LocalDate) {
+        val workspace = investmentRecapWorkspace ?: return
+        if (viewingSavedPortfolio) return
+        try {
+            investmentRecapArchive.recordGoal(workspace, today, investmentGoal)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // Optional journaling must not interrupt the portfolio. Opening Investing retries the write.
+        }
+    }
+
+    internal suspend fun prepareInvestmentRecaps(today: LocalDate): Boolean {
+        val workspace = investmentRecapWorkspace ?: return false
+        val currentGoal = investmentGoal.takeUnless { viewingSavedPortfolio }
+        val fullSnapshot = completeInvestmentRecapSnapshot()
+        return try {
+            val archive = investmentRecapArchive.prepare(workspace, today, currentGoal, fullSnapshot)
+            if (workspace == investmentRecapWorkspace) recapArchiveState = workspace to archive
+            true
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    internal suspend fun previewInvestmentRecap(today: LocalDate): InvestmentYearRecap? {
+        val workspace = investmentRecapWorkspace ?: return null
+        val snapshot = completeInvestmentRecapSnapshot() ?: return null
+        val goal = investmentGoal
+        val preview = withContext(reportWorkDispatcher) { investmentYearToDateRecap(snapshot, today, goal) }
+        return preview.takeIf { workspace == investmentRecapWorkspace && !locked }
+    }
+
+    private fun completeInvestmentRecapSnapshot(): PortfolioSnapshot? {
+        if (!investmentRecapHistoryAvailable || viewingSavedPortfolio || portfolioSyncing || busy) return null
+        // The dashboard keeps its preview identifiers even after loading complete investment history.
+        return portfolio.copy(recentPurchaseIds = null, recentHoldingIds = null, monthlyInvestmentTotals = null)
+    }
+
+    internal fun markInvestmentRecapPresented(year: Int) {
+        val workspace = investmentRecapWorkspace ?: return
+        viewModelScope.launch {
+            try {
+                val archive = investmentRecapArchive.markPresented(workspace, year)
+                if (workspace == investmentRecapWorkspace) recapArchiveState = workspace to archive
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // A failed preference write must not interrupt the current recap.
+            }
+        }
+    }
+
+    private fun markRecapNoticeRead(year: Int) {
+        val workspace = investmentRecapWorkspace ?: return
+        viewModelScope.launch {
+            try {
+                val archive = investmentRecapArchive.markNoticeRead(workspace, year)
+                if (workspace == investmentRecapWorkspace) recapArchiveState = workspace to archive
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                if (workspace == investmentRecapWorkspace) error = "Could not mark this notification as read."
+            }
+        }
+    }
 
     val documents
         get() = if (isGuest) guestViewDocuments(portfolio) else portfolio.documents
@@ -1544,14 +1667,27 @@ class PortfolioModel(
         }
         if (historyComplete && !force) return
         action {
-            val purchases = api.request("/api/bonds/purchases").rows("purchases")
-            val holdings = api.request("/api/bonds/equities").rows("holdings")
-            portfolio = portfolio.copy(purchases = purchases, holdings = holdings)
-            privateDataAvailable = true
-            historyComplete = true
-            reconcileImportHistory()
+            readInvestmentHistory()
             persistAccountPortfolio()
         }
+    }
+
+    internal fun loadInvestmentRecapHistory() {
+        if (isGuest || viewingSavedPortfolio || investmentRecapHistoryAvailable) return
+        action {
+            if (!historyComplete) readInvestmentHistory()
+            if (!pendingShareOrders.historyAvailable) reloadShareOrders()
+            persistAccountPortfolio()
+        }
+    }
+
+    private suspend fun readInvestmentHistory() {
+        val purchases = api.request("/api/bonds/purchases").rows("purchases")
+        val holdings = api.request("/api/bonds/equities").rows("holdings")
+        portfolio = portfolio.copy(purchases = purchases, holdings = holdings)
+        privateDataAvailable = true
+        historyComplete = true
+        reconcileImportHistory()
     }
 
     fun refresh() {
@@ -1875,25 +2011,37 @@ class PortfolioModel(
         check(canDeleteAccount) { "Only invited accounts can be deleted here." }
         val response = api.request("/api/bonds/auth/account", "DELETE", JsonRecord().put("password", password))
         check(response.optBoolean("deleted")) { "Account deletion was not confirmed. Please try again." }
-        var credentialRemoved = true
+        val account = targetAccount()
+        deletingInvestmentRecapAccount = account
+        var savedDataRemoved = true
         try {
-            targetAccount()?.let {
-                settings.forgetInvestmentGoal(it)
-                settings.writeImportHistory(it, "")
-                settings.writeCachedEquityQuotes(it, null)
+            withContext(NonCancellable) {
+                try {
+                    account?.let {
+                        settings.forgetInvestmentGoal(it)
+                        settings.writeImportHistory(it, "")
+                        settings.writeCachedEquityQuotes(it, null)
+                    }
+                } finally {
+                    try {
+                        vault?.delete(origin)
+                    } finally {
+                        account?.let { investmentRecapArchive.delete(it) }
+                    }
+                }
             }
-            vault?.delete(origin)
         } catch (_: Exception) {
-            credentialRemoved = false
+            savedDataRemoved = false
         } finally {
             secureSignInEnabled = false
             locked = false
             api.clearSession()
             clearPrivateData()
+            deletingInvestmentRecapAccount = null
         }
         message =
-            if (credentialRemoved) "Your account and its data have been deleted."
-            else "Your account has been deleted. Saved sign-in could not be cleared from this device."
+            if (savedDataRemoved) "Your account and its data have been deleted."
+            else "Your account has been deleted. Some saved data could not be cleared from this device."
     }
 
     fun logout() =
@@ -1965,6 +2113,7 @@ class PortfolioModel(
         imports.clear()
         refreshPhase = PortfolioRefreshPhase.IDLE
         accountInvestmentGoal = InvestmentGoal()
+        recapArchiveState = null
         user = null
         cashLedgerRequested = false
         backupRequested = false

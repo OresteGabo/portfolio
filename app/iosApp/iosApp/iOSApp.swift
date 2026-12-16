@@ -9,6 +9,12 @@ struct iOSApp: App {
                 .onOpenURL { url in
                     if url.scheme == "structcapital", url.host == "notifications" { NativePushBridge.shared.openInbox() }
                     else if url.scheme == "structcapital", url.host == "action", let action = url.pathComponents.last {
+                        #if DEBUG
+                        if action == "preview-recap" {
+                            NativeAppActions.shared.requestRecapPreview()
+                            return
+                        }
+                        #endif
                         _ = NativeAppActions.shared.request(action: action)
                     }
                     else if url.scheme == "structcapital", url.host == "calendar" {
@@ -29,6 +35,11 @@ import Shared
 final class PricePushDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     private var enabled: Bool { (Bundle.main.object(forInfoDictionaryKey: "GaboPushEnabled") as? String) == "YES" }
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("--open-investment-recap") {
+            NativeAppActions.shared.requestRecapPreview()
+        }
+        #endif
         StructAppShortcuts.updateAppShortcutParameters()
         AppIconActions.install()
         HomeWidgetHost.install()

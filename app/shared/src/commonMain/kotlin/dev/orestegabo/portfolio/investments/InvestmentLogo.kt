@@ -55,6 +55,7 @@ internal fun investmentLogoResource(
         symbol == "KCB" -> Res.drawable.logo_kcb
         symbol in listOf("MTNR", "MTN") -> Res.drawable.logo_mtn
         symbol in listOf("EQTY", "EQUITY", "EQUITY BANK") -> Res.drawable.logo_equity
+        symbol in listOf("USL", "UCHUMI") -> Res.drawable.logo_uchumi
         else -> null
     }
 }
@@ -97,5 +98,12 @@ fun InvestmentLogo(
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                 )
         }
+    }
+}
+
+@Composable
+internal fun RecapRseMark(modifier: Modifier = Modifier) {
+    Surface(modifier, shape = MaterialTheme.shapes.medium, color = StructColors.Document.issuerLogoBacking) {
+        Image(painterResource(Res.drawable.logo_rse), null, Modifier.padding(6.dp), contentScale = ContentScale.Fit)
     }
 }
