@@ -57,6 +57,10 @@ fun InvestmentApp(model: PortfolioModel) {
     var presentedRecapYear by rememberSaveable(recapWorkspace) { mutableStateOf<Int?>(null) }
     var launchRecapRequested by remember(model) { mutableStateOf(false) }
     var launchRecap by remember(recapWorkspace) { mutableStateOf<InvestmentYearRecap?>(null) }
+    var prepareRecapNotice by remember(recapWorkspace) { mutableStateOf(false) }
+    var requestedNoticeHistory by remember(recapWorkspace, prepareRecapNotice) { mutableStateOf(false) }
+    var chatRecapOpenRequested by rememberSaveable(recapWorkspace) { mutableStateOf(false) }
+    var chatRecapPreview by remember(recapWorkspace, recapToday) { mutableStateOf<InvestmentYearRecap?>(null) }
     LaunchedEffect(model, recapWorkspace, recapGoal, recapToday.year, recapToday.month, model.viewingSavedPortfolio) {
         if (recapWorkspace != null) model.recordInvestmentRecapGoal(recapToday)
     }
@@ -290,6 +294,111 @@ fun InvestmentApp(model: PortfolioModel) {
         importReview = review
         showImportConversation()
     }
+
+    fun openRecapChat(openPlayer: Boolean) {
+        openNotificationInbox()
+        showImportConversation()
+        chatRecapOpenRequested = openPlayer
+    }
+
+    val previewNoticeYear = model.currentRecapPreviewNotification?.let(::recapPreviewNotificationYear)
+    val inImportChat = tab == AppDestination.DOCUMENTS && documentSection == DocumentSection.IMPORT
+    val recapHistoryAvailable = model.investmentRecapHistoryAvailable
+    var requestedChatRecapHistory by remember(recapWorkspace, inImportChat, previewNoticeYear) { mutableStateOf(false) }
+    LaunchedEffect(
+        prepareRecapNotice,
+        recapWorkspace,
+        recapToday,
+        recapHistoryAvailable,
+        model.busy,
+        model.portfolioSyncing,
+        model.viewingSavedPortfolio,
+    ) {
+        val workspace = recapWorkspace ?: return@LaunchedEffect
+        if (!prepareRecapNotice || model.locked || model.busy || model.portfolioSyncing) return@LaunchedEffect
+        if (!recapHistoryAvailable && !model.viewingSavedPortfolio && !requestedNoticeHistory) {
+            requestedNoticeHistory = true
+            model.loadInvestmentRecapHistory()
+            return@LaunchedEffect
+        }
+        val preview = model.prepareRecapPreviewNotice(recapToday)
+        if (recapWorkspace != model.investmentRecapWorkspace || model.locked) return@LaunchedEffect
+        prepareRecapNotice = false
+        if (preview != null) {
+            chatRecapPreview = preview
+            openRecapChat(openPlayer = false)
+            LocalRecapAlertBridge.post(workspace, recapToday.year)
+        } else {
+            model.message = "Year in review is unavailable."
+        }
+    }
+
+    LaunchedEffect(
+        inImportChat,
+        recapWorkspace,
+        recapToday,
+        previewNoticeYear,
+        recapHistoryAvailable,
+        model.busy,
+        model.portfolioSyncing,
+        model.viewingSavedPortfolio,
+    ) {
+        if (!inImportChat || previewNoticeYear != recapToday.year || recapWorkspace == null) return@LaunchedEffect
+        if (model.locked || model.busy || model.portfolioSyncing || model.viewingSavedPortfolio) return@LaunchedEffect
+        if (recapHistoryAvailable) {
+            if (chatRecapPreview == null) chatRecapPreview = model.previewInvestmentRecap(recapToday)
+        } else if (!requestedChatRecapHistory) {
+            requestedChatRecapHistory = true
+            model.loadInvestmentRecapHistory()
+        }
+    }
+
+    val recapTap = LocalRecapAlertBridge.pendingTap
+    val recapChatAvailable =
+        !model.locked &&
+            !model.busy &&
+            !introductionRequested &&
+            !brandIntroRequested &&
+            importReview == null &&
+            editor == null &&
+            equityEditor == null &&
+            shareOrderEditor == null &&
+            !pendingEntry &&
+            model.documentPreview == null &&
+            NativePdfInbox.pending == null
+    LaunchedEffect(
+        recapTap,
+        recapWorkspace,
+        recapToday.year,
+        previewNoticeYear,
+        model.investmentRecaps,
+        recapChatAvailable,
+    ) {
+        val workspace = recapWorkspace ?: return@LaunchedEffect
+        if (recapTap == null || !recapChatAvailable || model.investmentRecaps == null) return@LaunchedEffect
+        val tap = LocalRecapAlertBridge.takeTap(workspace) ?: return@LaunchedEffect
+        val notice = model.currentRecapPreviewNotification
+        if (tap.year != recapToday.year || notice == null || recapPreviewNotificationYear(notice) != tap.year) {
+            return@LaunchedEffect
+        }
+        if (model.viewingSavedPortfolio && chatRecapPreview == null) {
+            model.message = "Year in review is unavailable."
+            return@LaunchedEffect
+        }
+        openRecapChat(openPlayer = true)
+    }
+
+    val chatRecap =
+        if (previewNoticeYear != null || prepareRecapNotice) {
+            chatRecapPreview?.takeIf { it.year == previewNoticeYear }
+        } else {
+            model.investmentRecaps?.recaps?.firstOrNull()
+        }
+    LaunchedEffect(inImportChat, chatRecap, previewNoticeYear, model.locked) {
+        if (inImportChat && chatRecap != null && previewNoticeYear == recapToday.year && !model.locked) {
+            println("Inzira recap visible in chat")
+        }
+    }
     fun beginDocumentImport() {
         if (model.isGuest) {
             model.selectGuestPdf(actions, engine)
@@ -318,7 +427,12 @@ fun InvestmentApp(model: PortfolioModel) {
     ) {
         val requested = NativeAppActions.pending
         val ready = model.user != null || (model.isGuest && !model.sampleGuest && model.portfolioReady)
-        val recapReady = requested != "preview-recap" || (!model.portfolioSyncing && recapWorkspace != null)
+        val recapReady =
+            when (requested) {
+                "preview-recap",
+                "prepare-recap-preview" -> !model.portfolioSyncing && recapWorkspace != null
+                else -> true
+            }
         if (
             requested != null &&
                 ready &&
@@ -351,6 +465,10 @@ fun InvestmentApp(model: PortfolioModel) {
                     tab = AppDestination.SETTINGS
                     settingsPage = "investing"
                     launchRecapRequested = true
+                }
+                "prepare-recap-preview" -> {
+                    showImportConversation()
+                    prepareRecapNotice = true
                 }
             }
         }
@@ -498,6 +616,10 @@ fun InvestmentApp(model: PortfolioModel) {
             NotificationDestination.REPORT -> notificationPanel = NotificationPanel.REPORT
             NotificationDestination.RECAP ->
                 recapNotificationYear(item)?.let { openArchivedRecap(it, fromInbox = true) }
+            NotificationDestination.RECAP_PREVIEW ->
+                if (recapPreviewNotificationYear(item) == previewNoticeYear && previewNoticeYear == recapToday.year) {
+                    openRecapChat(openPlayer = true)
+                }
             null -> Unit
         }
     }
@@ -1378,6 +1500,24 @@ fun InvestmentApp(model: PortfolioModel) {
                                         openBond = { detail = it },
                                         openShare = { shareDetail = it },
                                         openDetails = { documentDetail = it },
+                                        recap = chatRecap,
+                                        recapYearToDate = previewNoticeYear == recapToday.year,
+                                        recapOpenRequested = chatRecapOpenRequested,
+                                        recapRequestHandled = {
+                                            chatRecapOpenRequested = false
+                                            model.currentRecapPreviewNotification?.let {
+                                                model.readNotification(it.text("id"))
+                                            }
+                                        },
+                                        recapPlayer = { recap, yearToDate, autoPlay, close ->
+                                            InvestmentYearRecapScreen(
+                                                recap,
+                                                onClose = close,
+                                                yearToDate = yearToDate,
+                                                embedded = true,
+                                                autoPlay = autoPlay,
+                                            )
+                                        },
                                     )
                                 }
                             tab == AppDestination.STOCKS -> StocksScreen(model, openShare = { shareDetail = it })

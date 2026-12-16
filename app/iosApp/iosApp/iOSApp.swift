@@ -14,6 +14,10 @@ struct iOSApp: App {
                             NativeAppActions.shared.requestRecapPreview()
                             return
                         }
+                        if action == "prepare-recap-preview" {
+                            NativeAppActions.shared.requestRecapPreviewNotice()
+                            return
+                        }
                         #endif
                         _ = NativeAppActions.shared.request(action: action)
                     }
@@ -36,7 +40,9 @@ final class PricePushDelegate: NSObject, UIApplicationDelegate, UNUserNotificati
     private var enabled: Bool { (Bundle.main.object(forInfoDictionaryKey: "GaboPushEnabled") as? String) == "YES" }
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("--open-investment-recap") {
+        if ProcessInfo.processInfo.arguments.contains("--prepare-recap-preview") {
+            NativeAppActions.shared.requestRecapPreviewNotice()
+        } else if ProcessInfo.processInfo.arguments.contains("--open-investment-recap") {
             NativeAppActions.shared.requestRecapPreview()
         }
         #endif
@@ -49,10 +55,11 @@ final class PricePushDelegate: NSObject, UIApplicationDelegate, UNUserNotificati
         let id = defaults.string(forKey: "portfolio.push.deviceId") ?? UUID().uuidString.lowercased()
         defaults.set(id, forKey: "portfolio.push.deviceId")
         NativePushBridge.shared.identify(deviceId: id, platform: "ios")
+        UNUserNotificationCenter.current().delegate = self
+        RecapLocalNotificationHost.shared.install()
         guard enabled else { return true }
         BondLiveActivityMonitor.shared.start()
         NativePushBridge.shared.installAccountRefresh { [weak self] in self?.refreshPermission() }
-        UNUserNotificationCenter.current().delegate = self
         refreshPermission()
         NotificationCenter.default.addObserver(self, selector: #selector(refreshPermission), name: UIApplication.didBecomeActiveNotification, object: nil)
         return true
@@ -94,11 +101,27 @@ final class PricePushDelegate: NSObject, UIApplicationDelegate, UNUserNotificati
         // Registration failure never interrupts sign-in or prints raw exceptions.
     }
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification, withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
-        DispatchQueue.main.async { NativePushBridge.shared.priceUpdate() }
+        if RecapLocalNotificationRoute(notification.request) != nil {
+            #if DEBUG
+            print("Inzira recap local notification delivered")
+            #endif
+            completionHandler([.banner, .list])
+            return
+        }
+        if enabled { DispatchQueue.main.async { NativePushBridge.shared.priceUpdate() } }
         completionHandler([])
     }
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping () -> Void) {
-        DispatchQueue.main.async { NativePushBridge.shared.openInbox() }
+        if let route = RecapLocalNotificationRoute(response.notification.request) {
+            if response.actionIdentifier == UNNotificationDefaultActionIdentifier {
+                DispatchQueue.main.async {
+                    LocalRecapAlertBridge.shared.open(workspaceTag: route.workspaceTag, year: route.year)
+                }
+            }
+            completionHandler()
+            return
+        }
+        if enabled { DispatchQueue.main.async { NativePushBridge.shared.openInbox() } }
         completionHandler()
     }
 }

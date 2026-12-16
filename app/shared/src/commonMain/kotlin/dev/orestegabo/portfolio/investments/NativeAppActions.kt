@@ -19,6 +19,11 @@ object NativeAppActions {
         pending = "preview-recap"
     }
 
+    /** Prepares the requested year-to-date preview and its local notice without opening playback. */
+    fun requestRecapPreviewNotice() {
+        pending = "prepare-recap-preview"
+    }
+
     fun take(): String? = pending.also { pending = null }
 
     fun clear() {

@@ -2734,5 +2734,8 @@ internal val frenchStrings: Map<String, String> =
         "Your year so far" to "Votre année jusqu’à présent",
         "Invested so far" to "Investi à ce jour",
         "Your {0} recap is ready" to "Votre bilan de {0} est prêt",
+        "Your {0} recap preview is ready" to "L’aperçu de votre bilan de {0} est prêt",
+        "Your recap is ready" to "Votre bilan est prêt",
+        "Tap to watch your recap in Inzira." to "Touchez pour regarder votre bilan dans Inzira.",
         "Watch recap" to "Regarder le bilan",
     )

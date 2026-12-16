@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
@@ -117,6 +118,14 @@ internal fun DocumentsHub(
     openBond: (JsonRecord) -> Unit = {},
     openShare: (JsonRecord) -> Unit = {},
     openDetails: (JsonRecord) -> Unit = {},
+    recap: InvestmentYearRecap? = null,
+    recapYearToDate: Boolean = false,
+    recapOpenRequested: Boolean = false,
+    recapRequestHandled: () -> Unit = {},
+    recapPlayer:
+        (@Composable
+        (recap: InvestmentYearRecap, yearToDate: Boolean, autoPlay: Boolean, close: () -> Unit) -> Unit)? =
+        null,
 ) {
     val account = model.user?.text("id").orEmpty()
     var focusDocument by rememberSaveable(account) { mutableStateOf<String?>(null) }
@@ -173,6 +182,11 @@ internal fun DocumentsHub(
                     },
                     openPurchase = openPurchase,
                     openMissing = openMissing,
+                    recap = recap,
+                    recapYearToDate = recapYearToDate,
+                    recapOpenRequested = recapOpenRequested,
+                    recapRequestHandled = recapRequestHandled,
+                    recapPlayer = recapPlayer,
                 )
         }
     }
@@ -192,6 +206,13 @@ private fun ImportConversation(
     openDocument: (String) -> Unit,
     openPurchase: (String) -> Unit,
     openMissing: () -> Unit,
+    recap: InvestmentYearRecap?,
+    recapYearToDate: Boolean,
+    recapOpenRequested: Boolean,
+    recapRequestHandled: () -> Unit,
+    recapPlayer:
+        (@Composable
+        (recap: InvestmentYearRecap, yearToDate: Boolean, autoPlay: Boolean, close: () -> Unit) -> Unit)?,
 ) {
     val entries = model.importHistory
     val scroll = rememberLazyListState()
@@ -199,15 +220,35 @@ private fun ImportConversation(
     val colours = MaterialTheme.colorScheme
     val active = model.activeImportId
     val activeEntry = entries.firstOrNull { it.id == active }
+    var playback by remember(recap?.year, recapYearToDate) { mutableStateOf<ConversationRecapPlayback?>(null) }
+    val canPlayRecap = recap != null && recapPlayer != null
+    LaunchedEffect(recapOpenRequested, canPlayRecap) {
+        if (canPlayRecap && recapOpenRequested) {
+            playback = ConversationRecapPlayback.FROM_NOTICE
+            recapRequestHandled()
+        }
+    }
     LaunchedEffect(entries.size, active, activeEntry?.state) {
         if (entries.isNotEmpty()) {
             val index = entries.indexOfFirst { it.id == active }.takeIf { it >= 0 } ?: entries.lastIndex
             scroll.animateScrollToItem(index)
         }
     }
+    val currentPlayback = playback
+    if (recap != null && recapPlayer != null && currentPlayback != null) {
+        val close = { playback = null }
+        PlatformBackHandler(true, close)
+        recapPlayer(recap, recapYearToDate, currentPlayback.autoPlay, close)
+        return
+    }
     Box(Modifier.fillMaxSize().clipToBounds()) {
         ImportWallpaper(Modifier.matchParentSize())
         Column(Modifier.fillMaxSize()) {
+            if (recap != null && recapPlayer != null) {
+                ConversationRecapCard(recap.year, recapYearToDate) {
+                    playback = ConversationRecapPlayback.FROM_PLAY_BUTTON
+                }
+            }
             if (showHint)
                 Surface(
                     Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
@@ -531,6 +572,50 @@ private fun ImportConversation(
                             color = colours.onSurfaceVariant,
                             textAlign = TextAlign.Center,
                         )
+                }
+            }
+        }
+    }
+}
+
+private enum class ConversationRecapPlayback(val autoPlay: Boolean) {
+    FROM_PLAY_BUTTON(true),
+    FROM_NOTICE(false),
+}
+
+@Composable
+private fun ConversationRecapCard(year: Int, yearToDate: Boolean, play: () -> Unit) {
+    val colours = MaterialTheme.colorScheme
+    val heading =
+        if (yearToDate) "Your year so far" else localized("Your {0} recap is ready").replace("{0}", year.toString())
+    Surface(
+        onClick = play,
+        modifier =
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).semantics { role = Role.Button },
+        shape = MaterialTheme.shapes.large,
+        color = colours.surface,
+        border = BorderStroke(1.dp, colours.outlineVariant),
+    ) {
+        Box {
+            Box(Modifier.matchParentSize().clipToBounds()) {
+                RecapFilmAtmosphere(positionSeconds = 0f, reducedMotion = true)
+            }
+            Row(
+                Modifier.padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Surface(
+                    modifier = Modifier.size(44.dp),
+                    shape = CircleShape,
+                    color = colours.primaryContainer,
+                    contentColor = colours.onPrimaryContainer,
+                ) {
+                    Box(contentAlignment = Alignment.Center) { AppIcon(Icons.Outlined.PlayArrow, null) }
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    AppText(heading, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleSmall)
+                    AppText("Watch recap", color = colours.primary, style = MaterialTheme.typography.labelMedium)
                 }
             }
         }

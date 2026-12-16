@@ -250,6 +250,7 @@ private fun GeneralNotificationCard(model: PortfolioModel, item: JsonRecord, ope
     val kind = NotificationKind.fromWireOrNull(item.text("kind"))
     val destination = notificationDestination(item)
     val recapYear = recapNotificationYear(item)
+    val recapPreviewYear = recapPreviewNotificationYear(item)
     val received =
         if (kind == NotificationKind.COUPONS)
             model.couponReceipt(item.text("purchaseId"), item.text("dueDate"))?.optBoolean("received")
@@ -281,7 +282,12 @@ private fun GeneralNotificationCard(model: PortfolioModel, item: JsonRecord, ope
                 if (item.text("goalPeriod") == "yearly") "Yearly goal reached" else "Monthly target reached"
             NotificationKind.REPORTS -> "Portfolio report saved."
             NotificationKind.SECURITY -> "New device signed in"
-            else -> recapYear?.let { "Your $it recap is ready" } ?: "Notifications"
+            else ->
+                when {
+                    recapYear != null -> "Your $recapYear recap is ready"
+                    recapPreviewYear != null -> "Your $recapPreviewYear recap preview is ready"
+                    else -> "Notifications"
+                }
         }
     val icon =
         when (kind) {
@@ -293,12 +299,15 @@ private fun GeneralNotificationCard(model: PortfolioModel, item: JsonRecord, ope
             NotificationKind.REPORTS -> Icons.Outlined.Description
             NotificationKind.TARGETS -> Icons.Outlined.Flag
             NotificationKind.SECURITY -> Icons.Outlined.Security
-            else -> if (recapYear != null) Icons.Outlined.PlayArrow else Icons.Outlined.Notifications
+            else ->
+                if (recapYear != null || recapPreviewYear != null) Icons.Outlined.PlayArrow
+                else Icons.Outlined.Notifications
         }
     Card(
         onClick = {
             model.readNotification(item.text("id"))
-            if (destination == NotificationDestination.RECAP) open(item)
+            if (destination == NotificationDestination.RECAP || destination == NotificationDestination.RECAP_PREVIEW)
+                open(item)
         },
         colors =
             CardDefaults.cardColors(

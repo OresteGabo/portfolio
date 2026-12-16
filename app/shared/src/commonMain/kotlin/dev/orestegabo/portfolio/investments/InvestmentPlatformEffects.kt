@@ -83,23 +83,27 @@ internal fun NotificationRouteEffects(model: PortfolioModel, tab: String, openNo
 internal fun RecapNotificationEffect(model: PortfolioModel, today: LocalDate) {
     val workspace =
         model.investmentRecapWorkspace?.takeIf {
-            model.user != null &&
-                !model.isGuest &&
-                model.notificationSettingsAvailable &&
-                model.notificationPreferenceEnabled("reports")
+            model.user != null && !model.isGuest
         }
+    val reportsEnabled = model.notificationSettingsAvailable && model.notificationPreferenceEnabled("reports")
     val historyAvailable = model.investmentRecapHistoryAvailable
     val idle = !model.busy && !model.portfolioSyncing
     val offline = model.viewingSavedPortfolio
     var archiveLoaded by remember(workspace, today.year) { mutableStateOf(false) }
+    var reportsPrepared by remember(workspace, today.year) { mutableStateOf(false) }
     var currentHistoryPrepared by remember(workspace, today.year) { mutableStateOf(false) }
     var historyRequested by remember(workspace, today.year) { mutableStateOf(false) }
-    LaunchedEffect(model, workspace, today.year, historyAvailable, idle, offline) {
-        if (workspace == null || !idle) return@LaunchedEffect
+    LaunchedEffect(model, workspace, today.year, reportsEnabled, historyAvailable, idle, offline) {
+        if (workspace == null) return@LaunchedEffect
+        if (!reportsEnabled || !idle) {
+            if (!archiveLoaded) archiveLoaded = model.loadRecapArchive()
+            return@LaunchedEffect
+        }
         val canPrepareHistory = historyAvailable && !offline
-        if (!archiveLoaded || (canPrepareHistory && !currentHistoryPrepared)) {
+        if (!reportsPrepared || (canPrepareHistory && !currentHistoryPrepared)) {
             if (!model.prepareInvestmentRecaps(today)) return@LaunchedEffect
             archiveLoaded = true
+            reportsPrepared = true
             if (canPrepareHistory) currentHistoryPrepared = true
         }
         if (

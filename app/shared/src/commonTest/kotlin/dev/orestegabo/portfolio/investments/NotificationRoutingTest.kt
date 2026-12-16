@@ -69,6 +69,19 @@ class NotificationRoutingTest {
     }
 
     @Test
+    fun recapPreviewNotificationOpensTheYearMatchingItsDate() {
+        val notification = InvestmentRecapNotice(2026, LocalDate(2026, 12, 17)).toPreviewNotification()
+        assertEquals(NotificationDestination.RECAP_PREVIEW, notificationDestination(notification))
+        assertEquals(2026, recapPreviewNotificationYear(notification))
+        assertNull(recapNotificationYear(notification))
+        assertFalse(notification.has("amount"))
+        assertFalse(notification.has("url"))
+        assertNull(notificationDestination(JsonRecord(notification.toString()).put("recapYear", 2025)))
+        assertNull(notificationDestination(JsonRecord(notification.toString()).put("id", "local-year-recap-2026")))
+        assertNull(notificationDestination(JsonRecord(notification.toString()).put("date", "2027-01-01")))
+    }
+
+    @Test
     fun subscriptionStageDecodingDoesNotChangeDateRoutingOrNormalizeWireValues() {
         for (stage in listOf("form", "open", "closing", "closed", "future-stage", "OPEN", "")) {
             assertEquals(

@@ -33,6 +33,11 @@
       "method": "notificationOpensTheSavedRecapFromThePortfolio"
     },
     {
+      "flow": "private year-to-date recap plays from the Import chat card, system Back restores the conversation, and the local Notifications entry reopens the same year paused and clears its unread count",
+      "class": "InvestmentYearRecapUiTest",
+      "method": "chatPlaysThePreviewAndItsLocalNotificationReopensThePlayerPaused"
+    },
+    {
       "flow": "owner account estimated net worth, expandable principal/share breakdown, legacy unavailable state and number privacy",
       "class": "OwnerAccountValuationTest",
       "method": "ownerAccountsShowSeparateTotalsExpandableBreakdownsAndRespectNumberHiding"

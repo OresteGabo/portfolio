@@ -669,15 +669,21 @@ class PortfolioModel(
                 }
                 ?.toNotification()
 
+    internal val currentRecapPreviewNotification: JsonRecord?
+        get() =
+            investmentRecaps
+                ?.previewNotice
+                ?.takeIf { user != null && !isGuest && it.year == Today.year }
+                ?.toPreviewNotification()
+
+    private val recapNotifications: List<JsonRecord>
+        get() = listOfNotNull(currentRecapPreviewNotification, currentRecapNotification)
+
     val notifications: List<JsonRecord>
-        get() {
-            val recap = currentRecapNotification ?: return notificationCenter.notifications
-            return (listOf(recap) + notificationCenter.notifications).distinctBy { it.text("id") }
-        }
+        get() = (recapNotifications + notificationCenter.notifications).distinctBy { it.text("id") }
 
     val unreadNotifications
-        get() =
-            notificationCenter.unreadNotifications + if (currentRecapNotification?.optBoolean("read") == false) 1 else 0
+        get() = notificationCenter.unreadNotifications + recapNotifications.count { !it.optBoolean("read") }
 
     val notificationNextBefore
         get() = notificationCenter.notificationNextBefore
@@ -725,7 +731,7 @@ class PortfolioModel(
     fun moreNotifications() = notificationCenter.moreNotifications()
 
     fun markAllNotificationsAsRead() {
-        currentRecapNotification?.let { readNotification(it.text("id")) }
+        recapNotifications.forEach { readNotification(it.text("id")) }
         notificationCenter.markAllAsRead()
     }
 
@@ -733,10 +739,10 @@ class PortfolioModel(
         if (!id.startsWith(RECAP_NOTIFICATION_ID_PREFIX)) {
             notificationCenter.readNotification(id)
         } else {
-            currentRecapNotification
-                ?.takeIf { it.text("id") == id && !it.optBoolean("read") }
-                ?.let(::recapNotificationYear)
-                ?.let(::markRecapNoticeRead)
+            val notice = recapNotifications.firstOrNull { it.text("id") == id && !it.optBoolean("read") } ?: return
+            val previewYear = recapPreviewNotificationYear(notice)
+            if (previewYear != null) markRecapNoticeRead(previewYear, preview = true)
+            else recapNotificationYear(notice)?.let { markRecapNoticeRead(it, preview = false) }
         }
     }
 
@@ -951,6 +957,38 @@ class PortfolioModel(
         }
     }
 
+    internal suspend fun loadRecapArchive(): Boolean {
+        val workspace = investmentRecapWorkspace?.takeIf { user != null && !isGuest } ?: return false
+        return try {
+            val archive = investmentRecapArchive.load(workspace)
+            if (workspace != investmentRecapWorkspace) return false
+            recapArchiveState = workspace to archive
+            true
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /** An explicit preview request creates an on-device receipt without closing the investing year. */
+    internal suspend fun prepareRecapPreviewNotice(today: LocalDate): InvestmentYearRecap? {
+        val workspace = investmentRecapWorkspace?.takeIf { user != null && !isGuest } ?: return null
+        val preview = previewInvestmentRecap(today) ?: return null
+        if (workspace != investmentRecapWorkspace) return null
+        if (investmentRecaps?.previewNotice?.year == today.year) return preview
+        return try {
+            val archive = investmentRecapArchive.recordPreviewNotice(workspace, today)
+            if (workspace != investmentRecapWorkspace) return null
+            recapArchiveState = workspace to archive
+            preview.takeIf { archive.previewNotice?.year == today.year }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     internal suspend fun previewInvestmentRecap(today: LocalDate): InvestmentYearRecap? {
         val workspace = investmentRecapWorkspace ?: return null
         val snapshot = completeInvestmentRecapSnapshot() ?: return null
@@ -979,11 +1017,13 @@ class PortfolioModel(
         }
     }
 
-    private fun markRecapNoticeRead(year: Int) {
+    private fun markRecapNoticeRead(year: Int, preview: Boolean) {
         val workspace = investmentRecapWorkspace ?: return
         viewModelScope.launch {
             try {
-                val archive = investmentRecapArchive.markNoticeRead(workspace, year)
+                val archive =
+                    if (preview) investmentRecapArchive.markPreviewNoticeRead(workspace, year)
+                    else investmentRecapArchive.markNoticeRead(workspace, year)
                 if (workspace == investmentRecapWorkspace) recapArchiveState = workspace to archive
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -1240,6 +1280,7 @@ class PortfolioModel(
         activeApi?.close()
         activeApi = null
         vault?.lock()
+        LocalRecapAlertBridge.clear()
         clearPrivateData()
         secureSignInEnabled = false
         locked = false
@@ -1453,6 +1494,7 @@ class PortfolioModel(
         vault?.delete(origin)
         secureSignInEnabled = false
         locked = false
+        LocalRecapAlertBridge.clear()
         clearPrivateData()
         api.clearSession()
         api.close()
@@ -2036,6 +2078,7 @@ class PortfolioModel(
             secureSignInEnabled = false
             locked = false
             api.clearSession()
+            LocalRecapAlertBridge.clear()
             clearPrivateData()
             deletingInvestmentRecapAccount = null
         }
@@ -2061,6 +2104,7 @@ class PortfolioModel(
                 } finally {
                     NativePdfInbox.dismiss()
                     NativeAppActions.clear()
+                    LocalRecapAlertBridge.clear()
                     secureSignInEnabled = false
                     locked = false
                     api.clearSession()

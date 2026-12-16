@@ -28,13 +28,19 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import kotlinx.coroutines.awaitCancellation
 
 @Composable
-internal fun InvestmentYearRecapScreen(recap: InvestmentYearRecap, onClose: () -> Unit, yearToDate: Boolean = false) {
+internal fun InvestmentYearRecapScreen(
+    recap: InvestmentYearRecap,
+    onClose: () -> Unit,
+    yearToDate: Boolean = false,
+    embedded: Boolean = false,
+    autoPlay: Boolean = false,
+) {
     val film = remember(recap) { InvestmentRecapFilm(recap) }
     val hidden = LocalNumbersHidden.current
     val reducedMotion = LocalReducedMotion.current
     var positionMillis by rememberSaveable(recap.year) { mutableFloatStateOf(0f) }
-    var playing by remember(recap.year) { mutableStateOf(false) }
-    var started by rememberSaveable(recap.year) { mutableStateOf(false) }
+    var playing by remember(recap.year) { mutableStateOf(autoPlay) }
+    var started by rememberSaveable(recap.year) { mutableStateOf(autoPlay) }
     var muted by rememberSaveable(recap.year) { mutableStateOf(false) }
     var dragPosition by remember { mutableStateOf<Float?>(null) }
     var seekRevision by remember { mutableIntStateOf(0) }
@@ -77,7 +83,7 @@ internal fun InvestmentYearRecapScreen(recap: InvestmentYearRecap, onClose: () -
             Column(
                 Modifier.widthIn(max = 680.dp)
                     .fillMaxSize()
-                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .then(if (embedded) Modifier else Modifier.windowInsetsPadding(WindowInsets.safeDrawing))
                     .padding(horizontal = 20.dp),
             ) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {

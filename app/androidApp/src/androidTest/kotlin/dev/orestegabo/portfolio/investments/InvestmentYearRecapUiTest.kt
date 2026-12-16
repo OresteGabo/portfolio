@@ -50,6 +50,61 @@ class InvestmentYearRecapUiTest {
     }
 
     @Test
+    fun chatPlaysThePreviewAndItsLocalNotificationReopensThePlayerPaused() {
+        val ui = UsabilityTestDriver()
+        val year = Today.year
+        val purchase =
+            sharePurchase("$year-01-01", "BK Group", "BOK", 6_000)
+                .put("id", "recap-preview-share")
+                .put("netAmountPayable", 600_000)
+        UsabilityPreferences().use {
+            UiQualityPortfolioFixture(purchaseRecords = listOf(purchase), recapStorage = RecapTestStorage()).use {
+                fixture ->
+                ActivityScenario.launch(GuestExperienceHostActivity::class.java).use { scene ->
+                    scene.onActivity { host ->
+                        host.viewModelStore.put("chat-recap-preview", fixture.model)
+                        fixture.start()
+                        host.setContent {
+                            CompositionLocalProvider(
+                                LocalNativeActions provides rememberNativeActions(),
+                                LocalImportEngine provides RecapUnusedEngine,
+                            ) {
+                                InvestmentApp(fixture.model)
+                            }
+                        }
+                    }
+                    try {
+                        ui.await("Notifications")
+                        scene.onActivity { NativeAppActions.requestRecapPreviewNotice() }
+                        ui.await("Attach PDF")
+                        ui.waitUntil("unread preview notification") { fixture.model.unreadNotifications == 1 }
+                        ui.click("Watch recap")
+                        ui.await("Pause recap")
+                        ui.waitUntil("the chat recap advances") { (recapSlider(ui)?.rangeInfo?.current ?: 0f) > 0f }
+                        scene.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+                        ui.await("Watch recap")
+                        ui.await("Attach PDF")
+
+                        ui.click("Back")
+                        ui.click("Home")
+                        ui.click("Notifications")
+                        ui.await("Your $year recap preview is ready")
+                        ui.click("Watch recap")
+                        ui.await("Play recap")
+                        ui.await(year.toString())
+                        ui.waitUntil("preview notification read") { fixture.model.unreadNotifications == 0 }
+                        ui.click("Close recap")
+                        ui.await("Watch recap")
+                        ui.await("Attach PDF")
+                    } finally {
+                        scene.onActivity { NativeAppActions.clear() }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
     fun investingOpensYearEndStoryAndReplaysItWithNumbersHidden() {
         val ui = UsabilityTestDriver()
         val year = Today.year - 1

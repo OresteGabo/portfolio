@@ -156,6 +156,29 @@ class InvestmentRecapArchiveTest {
     }
 
     @Test
+    fun previewNoticeIsSavedOnRequestAndHasIndependentReadState() = runTest {
+        val settings = Settings()
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val archive = InvestmentRecapArchive(settings, dispatcher)
+        val account = InvestmentRecapWorkspace("account-a")
+        val another = InvestmentRecapWorkspace("account-b")
+        val requestedOn = LocalDate(2026, 2, 1)
+        val nextDay = LocalDate(2026, 2, 2)
+        val original = archive.prepare(account, requestedOn, null, purchases(2025, 6, 250_000))
+        assertNull(original.previewNotice)
+        val preview = InvestmentRecapNotice(2026, requestedOn)
+        assertEquals(original.copy(previewNotice = preview), archive.recordPreviewNotice(account, requestedOn))
+        assertEquals(preview, archive.markPreviewNoticeRead(account, 2025).previewNotice)
+
+        val read = original.copy(previewNotice = preview.copy(read = true))
+        assertEquals(read, archive.markPreviewNoticeRead(account, 2026))
+        assertEquals(read, archive.recordPreviewNotice(account, nextDay))
+        val reopened = InvestmentRecapArchive(settings, dispatcher)
+        assertEquals(read, reopened.load(account))
+        assertNull(reopened.load(another).previewNotice)
+    }
+
+    @Test
     fun deletionWaitsForAnAlreadyQueuedGoalWrite() = runTest {
         val archive = InvestmentRecapArchive(Settings(), StandardTestDispatcher(testScheduler))
         val workspace = InvestmentRecapWorkspace("account-a")

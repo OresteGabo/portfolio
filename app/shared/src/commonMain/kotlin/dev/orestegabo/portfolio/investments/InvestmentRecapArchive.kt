@@ -14,6 +14,7 @@ internal data class InvestmentRecapArchiveView(
     val recaps: List<InvestmentYearRecap> = emptyList(),
     val lastPresentedYear: Int? = null,
     val latestNotice: InvestmentRecapNotice? = null,
+    val previewNotice: InvestmentRecapNotice? = null,
 )
 
 internal data class InvestmentRecapNotice(val year: Int, val availableOn: LocalDate, val read: Boolean = false)
@@ -25,12 +26,14 @@ private data class InvestmentRecapHistory(
     val recaps: Map<Int, InvestmentYearRecap> = emptyMap(),
     val lastPresentedYear: Int? = null,
     val latestNotice: InvestmentRecapNotice? = null,
+    val previewNotice: InvestmentRecapNotice? = null,
 ) {
     fun view() =
         InvestmentRecapArchiveView(
             recaps.values.sortedByDescending { it.year },
             lastPresentedYear,
             latestNotice?.let { it.copy(read = it.read || (lastPresentedYear ?: Int.MIN_VALUE) >= it.year) },
+            previewNotice,
         )
 
     fun recordRecapNotice(today: LocalDate): InvestmentRecapHistory {
@@ -105,6 +108,8 @@ internal class InvestmentRecapArchive(
         update(workspace) { it.recordGoal(today, goal) }
     }
 
+    suspend fun load(workspace: InvestmentRecapWorkspace): InvestmentRecapArchiveView = update(workspace) { it }
+
     suspend fun prepare(
         workspace: InvestmentRecapWorkspace,
         today: LocalDate,
@@ -128,6 +133,19 @@ internal class InvestmentRecapArchive(
         update(workspace) { history ->
             val notice = history.latestNotice
             if (notice?.year == year && !notice.read) history.copy(latestNotice = notice.copy(read = true)) else history
+        }
+
+    suspend fun recordPreviewNotice(workspace: InvestmentRecapWorkspace, today: LocalDate): InvestmentRecapArchiveView =
+        update(workspace) { history ->
+            if (today.year <= (history.previewNotice?.year ?: Int.MIN_VALUE)) history
+            else history.copy(previewNotice = InvestmentRecapNotice(today.year, today))
+        }
+
+    suspend fun markPreviewNoticeRead(workspace: InvestmentRecapWorkspace, year: Int): InvestmentRecapArchiveView =
+        update(workspace) { history ->
+            val notice = history.previewNotice
+            if (notice?.year == year && !notice.read) history.copy(previewNotice = notice.copy(read = true))
+            else history
         }
 
     suspend fun delete(workspaceKey: String) = mutex.withLock { settings.deleteInvestmentRecapStorage(workspaceKey) }
@@ -205,7 +223,20 @@ internal class InvestmentRecapArchive(
                 require(year in recaps && year < availableOn.year)
                 InvestmentRecapNotice(year, availableOn, row.optBoolean("read"))
             }
-        return InvestmentRecapHistory(checkpoints, recaps, root.text("lastPresentedYear").toIntOrNull(), notice)
+        val preview =
+            root.optJSONObject("previewNotice")?.let { row ->
+                val year = row.getString("year").toInt()
+                val availableOn = LocalDate.parse(row.getString("availableOn"))
+                require(year == availableOn.year)
+                InvestmentRecapNotice(year, availableOn, row.optBoolean("read"))
+            }
+        return InvestmentRecapHistory(
+            checkpoints,
+            recaps,
+            root.text("lastPresentedYear").toIntOrNull(),
+            notice,
+            preview,
+        )
     }
 
     private fun readGoal(record: JsonRecord) =
@@ -263,13 +294,12 @@ internal class InvestmentRecapArchive(
             .put("checkpoints", JsonList(checkpoints))
             .put("recaps", JsonList(recaps))
             .put("lastPresentedYear", history.lastPresentedYear)
-            .put(
-                "latestNotice",
-                history.latestNotice?.let {
-                    JsonRecord().put("year", it.year).put("availableOn", it.availableOn.toString()).put("read", it.read)
-                },
-            )
+            .put("latestNotice", history.latestNotice?.toRecord())
+            .put("previewNotice", history.previewNotice?.toRecord())
     }
+
+    private fun InvestmentRecapNotice.toRecord() =
+        JsonRecord().put("year", year).put("availableOn", availableOn.toString()).put("read", read)
 
     private fun InvestmentRecapPurchases.toRecord() =
         JsonRecord()
